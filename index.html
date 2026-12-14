@@ -59,6 +59,14 @@
       font-weight: 700;
       vertical-align: middle;
     }
+    .table-report-single-line th,
+    .table-report-single-line td {
+      white-space: nowrap !important;
+      vertical-align: middle;
+    }
+    .table-report-single-line .col-std-name {
+      min-width: 180px;
+    }
     .badge-status {
       font-size: 0.85em;
       padding: 6px 10px;
@@ -76,14 +84,6 @@
     }
     .btn-close-white {
       filter: invert(1) grayscale(100%) brightness(200%);
-    }
-    .table-report-single-line th,
-    .table-report-single-line td {
-      white-space: nowrap !important;
-      vertical-align: middle;
-    }
-    .table-report-single-line .col-std-name {
-      min-width: 180px;
     }
   </style>
 </head>
@@ -2317,8 +2317,29 @@
 
   <script>
     // =========================================================================
-    // PART B: TABS 6–8 & STUDENT PORTAL (ACTIVE + ENROLLED SUBJECTS ONLY)
+    // PART B: TABS 6–8, EXCEL EXPORT & STUDENT PORTAL
     // =========================================================================
+
+    function sanitizeExcelFileNamePart(rawStr) {
+      return String(rawStr || '')
+        .replace(/\//g, '-')
+        .replace(/[\\:*?"<>|]/g, '_')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^[_-]+|[_-]+$/g, '')
+        .trim();
+    }
+
+    function buildExportFileName(prefix, subjectName, className, termStr) {
+      const termPart = sanitizeExcelFileNamePart(termStr || getCurrentTerm()) || 'ภาคเรียน';
+      const sbjPart = sanitizeExcelFileNamePart(subjectName) || 'ทุกรายวิชา';
+      const clsPart = sanitizeExcelFileNamePart(className);
+      const baseParts = [sbjPart];
+      if (clsPart) baseParts.push(clsPart);
+      baseParts.push(termPart);
+      if (prefix) baseParts.push(sanitizeExcelFileNamePart(prefix));
+      return baseParts.filter(Boolean).join('_');
+    }
 
     // --- Tab 6: Grading ---
     function loadGradeSubjectsAndTable() {
@@ -2382,7 +2403,7 @@
           ${termAssignments.map(a => `
             <th class="text-center" style="min-width: 130px;">
               <div>${escapeHtml(a.title)}</div>
-              <small class="text-muted fw-normal">(เต็ม ${Number(a.score || 0)})</small>
+              <small class="text-muted fw-normal">เต็ม ${Number(a.score || 0)} คะแนน</small>
             </th>
           `).join('')}
         </tr>
@@ -2530,7 +2551,10 @@
     }
 
     function exportGradingToExcel() {
-      exportHtmlTableToExcel(document.getElementById('tbl-grading-main'), `Grading_${getCurrentTerm().replace('/', '-')}`);
+      const sbj = document.getElementById('flt-grade-subject')?.value || '';
+      const cls = document.getElementById('flt-grade-class')?.value || '';
+      const fileName = buildExportFileName('ตรวจงาน', sbj, cls, getCurrentTerm());
+      exportHtmlTableToExcel(document.getElementById('tbl-grading-main'), fileName);
     }
 
     // --- Tab 7: Attendance ---
@@ -2854,7 +2878,10 @@
     }
 
     function exportAttendanceSummaryToExcel() {
-      exportHtmlTableToExcel(document.getElementById('tbl-teacher-att-summary-main'), `Attendance_Summary_${getCurrentTerm().replace('/', '-')}`);
+      const sbj = document.getElementById('att-subject')?.value || '';
+      const cls = document.getElementById('att-class')?.value || '';
+      const fileName = buildExportFileName('สรุปเวลาเรียน', sbj, cls, getCurrentTerm());
+      exportHtmlTableToExcel(document.getElementById('tbl-teacher-att-summary-main'), fileName);
     }
 
     // --- Tab 8: Reports ---
@@ -2898,18 +2925,17 @@
 
       container.innerHTML = `
         <table id="tbl-reports-export" class="table table-bordered table-hover align-middle table-report-single-line mb-0">
-          // แทนที่ส่วนหัวตารางใน renderReports() ด้วยโค้ดนี้:
-    <thead>
-      <tr>
-        <th style="width: 90px;">รหัส</th>
-        <th class="col-std-name">ชื่อ-นามสกุล</th>
-        <th class="text-center" style="width: 90px;">ห้อง</th>
-        ${assignments.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small class="text-muted fw-normal">เต็ม ${Number(a.score || 0)} คะแนน</small></th>`).join('')}
-        <th class="text-center">รวมคะแนน<br><small class="text-muted fw-normal">เต็ม ${maxTotal} คะแนน</small></th>
-        <th class="text-center">%</th>
-        <th class="text-center">เกรด</th>
-      </tr>
-    </thead>
+          <thead>
+            <tr>
+              <th style="width: 90px;">รหัส</th>
+              <th class="col-std-name">ชื่อ-นามสกุล</th>
+              <th class="text-center" style="width: 90px;">ห้อง</th>
+              ${assignments.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small class="text-muted fw-normal">เต็ม ${Number(a.score || 0)} คะแนน</small></th>`).join('')}
+              <th class="text-center">รวมคะแนน<br><small class="text-muted fw-normal">เต็ม ${maxTotal} คะแนน</small></th>
+              <th class="text-center">%</th>
+              <th class="text-center">เกรด</th>
+            </tr>
+          </thead>
           <tbody>
             ${students.map(std => {
               const code = normalizeCode(std.studentCode);
@@ -2940,17 +2966,21 @@
     }
 
     function exportToExcel() {
-      exportHtmlTableToExcel(document.getElementById('tbl-reports-export'), `Grade_Report_${getCurrentTerm().replace('/', '-')}`);
+      const sbj = document.getElementById('flt-rpt-subject')?.value || '';
+      const cls = document.getElementById('flt-rpt-class')?.value || '';
+      const fileName = buildExportFileName('รายงานเกรด', sbj, cls, getCurrentTerm());
+      exportHtmlTableToExcel(document.getElementById('tbl-reports-export'), fileName);
     }
 
     function exportHtmlTableToExcel(tableEl, filePrefix) {
       if (!tableEl) { alert('ไม่พบตารางข้อมูลสำหรับส่งออก'); return; }
+      const safeFileName = sanitizeExcelFileNamePart(filePrefix) || 'Report_Export';
       const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"></head><body>${tableEl.outerHTML}</body></html>`;
       const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${filePrefix}.xls`;
+      a.download = `${safeFileName}.xls`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
