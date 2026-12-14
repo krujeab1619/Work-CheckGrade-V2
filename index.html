@@ -77,6 +77,14 @@
     .btn-close-white {
       filter: invert(1) grayscale(100%) brightness(200%);
     }
+    .table-report-single-line th,
+    .table-report-single-line td {
+      white-space: nowrap !important;
+      vertical-align: middle;
+    }
+    .table-report-single-line .col-std-name {
+      min-width: 180px;
+    }
   </style>
 </head>
 <body>
@@ -2889,12 +2897,12 @@
       );
 
       container.innerHTML = `
-        <table id="tbl-reports-export" class="table table-bordered table-hover align-middle">
+        <table id="tbl-reports-export" class="table table-bordered table-hover align-middle table-report-single-line mb-0">
           <thead>
             <tr>
-              <th>รหัส</th>
-              <th>ชื่อ-นามสกุล</th>
-              <th>ห้อง</th>
+              <th style="width: 90px;">รหัส</th>
+              <th class="col-std-name">ชื่อ-นามสกุล</th>
+              <th class="text-center" style="width: 90px;">ห้อง</th>
               ${assignments.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small class="text-muted fw-normal">(${Number(a.score || 0)})</small></th>`).join('')}
               <th class="text-center">รวมคะแนน<br><small class="text-muted fw-normal">(เต็ม ${maxTotal})</small></th>
               <th class="text-center">%</th>
@@ -2916,8 +2924,8 @@
               return `
                 <tr>
                   <td class="fw-bold">${escapeHtml(code)}</td>
-                  <td>${escapeHtml(std.name)}</td>
-                  <td>${escapeHtml(std.classGroup)}</td>
+                  <td class="col-std-name">${escapeHtml(std.name)}</td>
+                  <td class="text-center">${escapeHtml(std.classGroup)}</td>
                   ${scoreCells}
                   <td class="text-center fw-bold text-primary">${earned}</td>
                   <td class="text-center">${pct.toFixed(1)}%</td>
