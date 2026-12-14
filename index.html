@@ -2898,17 +2898,18 @@
 
       container.innerHTML = `
         <table id="tbl-reports-export" class="table table-bordered table-hover align-middle table-report-single-line mb-0">
-          <thead>
-            <tr>
-              <th style="width: 90px;">รหัส</th>
-              <th class="col-std-name">ชื่อ-นามสกุล</th>
-              <th class="text-center" style="width: 90px;">ห้อง</th>
-              ${assignments.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small class="text-muted fw-normal">(${Number(a.score || 0)})</small></th>`).join('')}
-              <th class="text-center">รวมคะแนน<br><small class="text-muted fw-normal">(เต็ม ${maxTotal})</small></th>
-              <th class="text-center">%</th>
-              <th class="text-center">เกรด</th>
-            </tr>
-          </thead>
+          // แทนที่ส่วนหัวตารางใน renderReports() ด้วยโค้ดนี้:
+    <thead>
+      <tr>
+        <th style="width: 90px;">รหัส</th>
+        <th class="col-std-name">ชื่อ-นามสกุล</th>
+        <th class="text-center" style="width: 90px;">ห้อง</th>
+        ${assignments.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small class="text-muted fw-normal">เต็ม ${Number(a.score || 0)} คะแนน</small></th>`).join('')}
+        <th class="text-center">รวมคะแนน<br><small class="text-muted fw-normal">เต็ม ${maxTotal} คะแนน</small></th>
+        <th class="text-center">%</th>
+        <th class="text-center">เกรด</th>
+      </tr>
+    </thead>
           <tbody>
             ${students.map(std => {
               const code = normalizeCode(std.studentCode);
