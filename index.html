@@ -121,7 +121,6 @@
       </div>
     </div>
   </nav>
-
   <div class="container pb-5">
 
     <!-- ==================== STUDENT SECTION ==================== -->
@@ -675,7 +674,6 @@
       </div>
     </div>
   </div>
-
   <!-- ==================== MODALS ==================== -->
 
   <!-- Modal: Subject -->
@@ -1044,7 +1042,6 @@
       </div>
     </div>
   </div>
-
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -1053,6 +1050,7 @@
     // CONFIGURATION & GLOBAL STATE
     // =========================================================================
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxTHbfPS3kgnzBNH2HooKIug4luu4W2gQ2W-FaogaTgvWY5pVRx_GJAJhN0f4QjOWD5cQ/exec';
+    const CACHE_STORAGE_KEY = 'work_check_grade_cache_v1';
 
     let currentRole = 'student';
     let isTeacherLoggedIn = false;
@@ -1102,6 +1100,76 @@
       const targetTerm = normalizeTerm(term || getCurrentTerm());
       const sTerm = String(student.term || '').trim();
       return !sTerm || normalizeTerm(sTerm) === targetTerm;
+    }
+
+    function saveDataCache() {
+      try {
+        localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
+          savedAt: Date.now(),
+          students: globalStudents || [],
+          subjects: globalSubjects || [],
+          enrollments: globalEnrollments || [],
+          assignments: globalAssignments || [],
+          submissions: globalSubmissions || [],
+          materials: globalMaterials || []
+        }));
+      } catch (err) {
+        console.warn('Cache save skipped:', err);
+      }
+    }
+
+    function loadDataCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return false;
+
+        globalStudents = Array.isArray(parsed.students) ? parsed.students : [];
+        globalSubjects = Array.isArray(parsed.subjects) ? parsed.subjects : [];
+        globalEnrollments = Array.isArray(parsed.enrollments) ? parsed.enrollments : [];
+        globalAssignments = Array.isArray(parsed.assignments) ? parsed.assignments : [];
+        globalSubmissions = Array.isArray(parsed.submissions) ? parsed.submissions : [];
+        globalMaterials = Array.isArray(parsed.materials) ? parsed.materials : [];
+        return true;
+      } catch (err) {
+        console.warn('Cache load skipped:', err);
+        return false;
+      }
+    }
+
+    function applyLoadedDataset(data, renderNow = true) {
+      if (!data) return;
+      globalStudents = data.students || globalStudents || [];
+      globalSubjects = data.subjects || globalSubjects || [];
+      globalEnrollments = data.enrollments || globalEnrollments || [];
+      globalAssignments = data.assignments || globalAssignments || [];
+      globalSubmissions = data.submissions || globalSubmissions || [];
+      globalMaterials = data.materials || globalMaterials || [];
+      saveDataCache();
+
+      syncTermOptionsFromData();
+      populateClassFilterDropdowns();
+      populateSubjectFilterDropdowns();
+
+      if (renderNow) {
+        if (loggedInStudent) {
+          renderStudentDashboardAfterLogin(loggedInStudent);
+        }
+        if (isTeacherLoggedIn) {
+          renderSubjects();
+          renderStudents();
+          renderEnrollmentsTable();
+          renderMaterialsTeacher();
+          renderAssignments();
+          if (document.getElementById('flt-grade-subject')?.value) {
+            renderGradingTable();
+          }
+          if (document.getElementById('flt-rpt-subject')?.value) {
+            renderReports();
+          }
+        }
+      }
     }
 
     function updateTermBadges() {
@@ -1182,13 +1250,13 @@
         renderEnrollmentsTable();
         renderMaterialsTeacher();
         renderAssignments();
-        if (document.getElementById('flt-grade-subject').value) {
+        if (document.getElementById('flt-grade-subject')?.value) {
           renderGradingTable();
         }
-        if (document.getElementById('att-subject').value) {
+        if (document.getElementById('att-subject')?.value) {
           loadAttendanceList();
         }
-        if (document.getElementById('flt-rpt-subject').value) {
+        if (document.getElementById('flt-rpt-subject')?.value) {
           renderReports();
         }
       }
@@ -1282,20 +1350,13 @@
 
     async function loadInitialSystemData() {
       const classSelect = document.getElementById('std-search-class');
-      try {
-        const data = await runServer('getStudentInitialData', []);
-        globalStudents = data.students || [];
-        globalSubjects = data.subjects || [];
-        globalEnrollments = data.enrollments || [];
-        globalAssignments = data.assignments || [];
-        globalSubmissions = data.submissions || [];
-        globalMaterials = data.materials || [];
+      const hasCached = loadDataCache();
 
+      if (hasCached) {
         syncTermOptionsFromData();
         populateClassFilterDropdowns();
         populateSubjectFilterDropdowns();
-
-        if (classSelect && classSelect.options.length <= 1) {
+        if (classSelect) {
           classSelect.innerHTML = '<option value="">-- เลือกระดับชั้น / ห้อง --</option>';
           getDistinctClasses().forEach(cls => {
             const opt = document.createElement('option');
@@ -1304,9 +1365,26 @@
             classSelect.appendChild(opt);
           });
         }
+      }
+
+      try {
+        const data = await runServer('getStudentInitialData', []);
+        applyLoadedDataset(data, true);
+
+        if (classSelect) {
+          const prev = classSelect.value;
+          classSelect.innerHTML = '<option value="">-- เลือกระดับชั้น / ห้อง --</option>';
+          getDistinctClasses().forEach(cls => {
+            const opt = document.createElement('option');
+            opt.value = cls;
+            opt.textContent = cls;
+            classSelect.appendChild(opt);
+          });
+          if (prev && getDistinctClasses().includes(prev)) classSelect.value = prev;
+        }
       } catch (err) {
         console.error('Error loading initial data:', err);
-        if (classSelect) {
+        if (!hasCached && classSelect) {
           classSelect.innerHTML = '<option value="">-- โหลดข้อมูลไม่สำเร็จ --</option>';
         }
       }
@@ -1378,22 +1456,24 @@
 
     async function refreshAllTeacherData() {
       updateTermBadges();
-      const data = await runServer('getStudentInitialData', []);
-      globalStudents = data.students || [];
-      globalSubjects = data.subjects || [];
-      globalEnrollments = data.enrollments || [];
-      globalAssignments = data.assignments || [];
-      globalSubmissions = data.submissions || [];
-      globalMaterials = data.materials || [];
+      const hasCached = loadDataCache();
+      if (hasCached) {
+        syncTermOptionsFromData();
+        populateClassFilterDropdowns();
+        populateSubjectFilterDropdowns();
+        renderSubjects();
+        renderStudents();
+        renderEnrollmentsTable();
+        renderMaterialsTeacher();
+        renderAssignments();
+      }
 
-      syncTermOptionsFromData();
-      populateClassFilterDropdowns();
-      populateSubjectFilterDropdowns();
-      renderSubjects();
-      renderStudents();
-      renderEnrollmentsTable();
-      renderMaterialsTeacher();
-      renderAssignments();
+      try {
+        const data = await runServer('getStudentInitialData', []);
+        applyLoadedDataset(data, true);
+      } catch (err) {
+        console.error('Background sync error:', err);
+      }
     }
 
     // =========================================================================
@@ -1591,37 +1671,59 @@
       const maxCapacity = Number(document.getElementById('sbj-capacity').value || 0);
       const status = document.getElementById('sbj-status').value;
 
-      if (!name) {
-        alert('กรุณากรอกชื่อรายวิชา');
-        return;
-      }
-      if (!isValidSlashTerm(term)) {
-        alert('รูปแบบภาคเรียนต้องเป็น 1/2569');
-        return;
-      }
+      if (!name) { alert('กรุณากรอกชื่อรายวิชา'); return; }
+      if (!isValidSlashTerm(term)) { alert('รูปแบบภาคเรียนต้องเป็น 1/2569'); return; }
+
+      const prevSubjects = [...globalSubjects];
+      const targetId = id || ('SBJ_' + Date.now());
+      const idx = globalSubjects.findIndex(s => String(s.id) === String(id));
+      const item = { id: targetId, name, term, maxCapacity, status };
+
+      if (idx !== -1) globalSubjects[idx] = item;
+      else globalSubjects.push(item);
+
+      bootstrap.Modal.getInstance(document.getElementById('mdlSubject'))?.hide();
+      saveDataCache();
+      syncTermOptionsFromData();
+      populateSubjectFilterDropdowns();
+      renderSubjects();
 
       try {
-        globalSubjects = await runServer('saveSubject', [{
-          id, oldName, oldTerm, name, term, maxCapacity, status
-        }]);
-        bootstrap.Modal.getInstance(document.getElementById('mdlSubject')).hide();
-        syncTermOptionsFromData();
-        populateSubjectFilterDropdowns();
-        renderSubjects();
-        alert('บันทึกรายวิชาและซิงก์ข้อมูลข้ามชีตเรียบร้อยแล้ว');
+        const serverList = await runServer('saveSubject', [{ id, oldName, oldTerm, name, term, maxCapacity, status }]);
+        if (Array.isArray(serverList)) {
+          globalSubjects = serverList;
+          saveDataCache();
+          populateSubjectFilterDropdowns();
+          renderSubjects();
+        }
       } catch (err) {
-        alert('เกิดข้อผิดพลาด: ' + err.message);
+        globalSubjects = prevSubjects;
+        saveDataCache();
+        renderSubjects();
+        alert('บันทึกรายวิชาไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
     async function confirmDeleteSubject(id) {
       if (!confirm('ยืนยันการลบรายวิชานี้ใช่หรือไม่?')) return;
+      const prevSubjects = [...globalSubjects];
+      globalSubjects = globalSubjects.filter(s => String(s.id) !== String(id));
+      saveDataCache();
+      populateSubjectFilterDropdowns();
+      renderSubjects();
+
       try {
-        globalSubjects = await runServer('deleteSubject', [id]);
-        populateSubjectFilterDropdowns();
-        renderSubjects();
+        const serverList = await runServer('deleteSubject', [id]);
+        if (Array.isArray(serverList)) {
+          globalSubjects = serverList;
+          saveDataCache();
+          renderSubjects();
+        }
       } catch (err) {
-        alert('ลบรายวิชาไม่สำเร็จ: ' + err.message);
+        globalSubjects = prevSubjects;
+        saveDataCache();
+        renderSubjects();
+        alert('ลบรายวิชาไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -1721,6 +1823,7 @@
     async function submitStudentForm() {
       const isBatchTab = document.getElementById('pane-import-text').classList.contains('active');
       const term = getCurrentTerm();
+      const prevStudents = [...globalStudents];
 
       try {
         if (isBatchTab) {
@@ -1731,9 +1834,32 @@
             alert('กรุณาระบุระดับชั้น/ห้อง และวางรายชื่อนักเรียนอย่างน้อย 1 คน');
             return;
           }
+
+          const nowTs = Date.now();
+          parsed.forEach((item, idx) => {
+            globalStudents.push({
+              id: 'STD_' + (nowTs + idx),
+              studentCode: item.studentCode,
+              name: item.name,
+              gender: item.gender,
+              classGroup: cls,
+              studentPass: item.studentCode,
+              studentGroup: '',
+              term
+            });
+          });
+
+          bootstrap.Modal.getInstance(document.getElementById('mdlStudent'))?.hide();
+          saveDataCache();
+          populateClassFilterDropdowns();
+          renderStudents();
+
           const res = await runServer('addBatchStudents', [parsed, cls, term]);
           alert(res.message || 'นำเข้าข้อมูลนักเรียนสำเร็จ');
           globalStudents = await runServer('getStudentsData', []);
+          saveDataCache();
+          populateClassFilterDropdowns();
+          renderStudents();
         } else {
           const id = document.getElementById('std-id').value.trim();
           const studentCode = normalizeCode(document.getElementById('std-code').value);
@@ -1746,27 +1872,55 @@
             alert('กรุณากรอกรหัสนักเรียน ชื่อ-นามสกุล และระดับชั้น/ห้อง');
             return;
           }
-          globalStudents = await runServer('saveStudent', [{
+
+          const targetId = id || ('STD_' + Date.now());
+          const idx = globalStudents.findIndex(s => String(s.id) === String(id));
+          const stdObj = { id: targetId, studentCode, name, gender, classGroup, studentPass: studentCode, studentGroup, term };
+          if (idx !== -1) globalStudents[idx] = stdObj;
+          else globalStudents.push(stdObj);
+
+          bootstrap.Modal.getInstance(document.getElementById('mdlStudent'))?.hide();
+          saveDataCache();
+          populateClassFilterDropdowns();
+          renderStudents();
+
+          const serverList = await runServer('saveStudent', [{
             id, studentCode, name, gender, classGroup, studentGroup, term
           }]);
+          if (Array.isArray(serverList)) {
+            globalStudents = serverList;
+            saveDataCache();
+            populateClassFilterDropdowns();
+            renderStudents();
+          }
         }
-
-        bootstrap.Modal.getInstance(document.getElementById('mdlStudent')).hide();
-        syncTermOptionsFromData();
-        populateClassFilterDropdowns();
-        renderStudents();
       } catch (err) {
-        alert('บันทึกข้อมูลนักเรียนไม่สำเร็จ: ' + err.message);
+        globalStudents = prevStudents;
+        saveDataCache();
+        renderStudents();
+        alert('บันทึกข้อมูลนักเรียนไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
     async function confirmDeleteStudent(id) {
       if (!confirm('ยืนยันการลบข้อมูลนักเรียนคนนี้ใช่หรือไม่?')) return;
+      const prevStudents = [...globalStudents];
+      globalStudents = globalStudents.filter(s => String(s.id) !== String(id));
+      saveDataCache();
+      renderStudents();
+
       try {
-        globalStudents = await runServer('deleteStudent', [id]);
-        renderStudents();
+        const serverList = await runServer('deleteStudent', [id]);
+        if (Array.isArray(serverList)) {
+          globalStudents = serverList;
+          saveDataCache();
+          renderStudents();
+        }
       } catch (err) {
-        alert('ลบข้อมูลนักเรียนไม่สำเร็จ: ' + err.message);
+        globalStudents = prevStudents;
+        saveDataCache();
+        renderStudents();
+        alert('ลบข้อมูลนักเรียนไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -1889,14 +2043,43 @@
         return;
       }
 
+      const prevEnr = [...globalEnrollments];
+      const nowTs = Date.now();
+      selectedNames.forEach((stdName, idx) => {
+        const exists = globalEnrollments.some(e =>
+          String(e.studentName || '').trim() === stdName &&
+          String(e.classGroup || '').trim() === cls &&
+          String(e.subjectName || '').trim() === sbj &&
+          normalizeTerm(e.term) === term
+        );
+        if (!exists) {
+          globalEnrollments.push({
+            id: 'ENR_' + (nowTs + idx),
+            studentName: stdName,
+            classGroup: cls,
+            subjectName: sbj,
+            enrolledAt: 'กำลังบันทึก',
+            studentGroup: grp,
+            term
+          });
+        }
+      });
+
+      bootstrap.Modal.getInstance(document.getElementById('addEnrollmentModal'))?.hide();
+      saveDataCache();
+      renderEnrollmentsTable();
+
       try {
         const res = await runServer('addBatchEnrollments', [selectedNames, cls, sbj, grp, term]);
         alert(res.message || 'บันทึกการลงทะเบียนสำเร็จ');
-        bootstrap.Modal.getInstance(document.getElementById('addEnrollmentModal')).hide();
         globalEnrollments = await runServer('getEnrollmentsData', []);
+        saveDataCache();
         renderEnrollmentsTable();
       } catch (err) {
-        alert('บันทึกการลงทะเบียนไม่สำเร็จ: ' + err.message);
+        globalEnrollments = prevEnr;
+        saveDataCache();
+        renderEnrollmentsTable();
+        alert('บันทึกการลงทะเบียนไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -1919,25 +2102,50 @@
       const subjectName = document.getElementById('edit-enr-subject').value;
       const studentGroup = document.getElementById('edit-enr-group').value.trim();
       const term = getCurrentTerm();
+      const prevEnr = [...globalEnrollments];
+
+      const idx = globalEnrollments.findIndex(e => String(e.id) === String(id));
+      if (idx !== -1) {
+        globalEnrollments[idx] = { ...globalEnrollments[idx], subjectName, studentGroup, term };
+      }
+
+      bootstrap.Modal.getInstance(document.getElementById('editEnrollmentModal'))?.hide();
+      saveDataCache();
+      renderEnrollmentsTable();
 
       try {
         const res = await runServer('updateEnrollment', [id, studentName, classGroup, subjectName, studentGroup, term]);
         alert(res.message || 'อัปเดตข้อมูลสำเร็จ');
-        bootstrap.Modal.getInstance(document.getElementById('editEnrollmentModal')).hide();
         globalEnrollments = await runServer('getEnrollmentsData', []);
+        saveDataCache();
         renderEnrollmentsTable();
       } catch (err) {
-        alert('แก้ไขข้อมูลไม่สำเร็จ: ' + err.message);
+        globalEnrollments = prevEnr;
+        saveDataCache();
+        renderEnrollmentsTable();
+        alert('แก้ไขข้อมูลไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
     async function confirmDeleteEnrollment(id) {
       if (!confirm('ยืนยันการลบข้อมูลการลงทะเบียนนี้ใช่หรือไม่?')) return;
+      const prevEnr = [...globalEnrollments];
+      globalEnrollments = globalEnrollments.filter(e => String(e.id) !== String(id));
+      saveDataCache();
+      renderEnrollmentsTable();
+
       try {
-        globalEnrollments = await runServer('deleteEnrollment', [id]);
-        renderEnrollmentsTable();
+        const serverList = await runServer('deleteEnrollment', [id]);
+        if (Array.isArray(serverList)) {
+          globalEnrollments = serverList;
+          saveDataCache();
+          renderEnrollmentsTable();
+        }
       } catch (err) {
-        alert('ลบข้อมูลไม่สำเร็จ: ' + err.message);
+        globalEnrollments = prevEnr;
+        saveDataCache();
+        renderEnrollmentsTable();
+        alert('ลบข้อมูลไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -2050,27 +2258,53 @@
         return;
       }
 
+      const prevMat = [...globalMaterials];
+      const targetId = id || ('MAT_' + Date.now());
+      const idx = globalMaterials.findIndex(m => String(m.id) === String(id));
+      const matObj = { id: targetId, subjectName, classGroup, title, link, description, createdAt: 'กำลังบันทึก', term };
+      if (idx !== -1) globalMaterials[idx] = matObj;
+      else globalMaterials.push(matObj);
+
+      bootstrap.Modal.getInstance(document.getElementById('mdlMaterial'))?.hide();
+      saveDataCache();
+      drawTeacherMaterialsGrouped();
+
       try {
         const res = await runServer('saveMaterialData', [{
           id, subjectName, classGroup, title, link, description, term
         }]);
-        globalMaterials = res.materials || await runServer('getMaterialsData', []);
-        bootstrap.Modal.getInstance(document.getElementById('mdlMaterial')).hide();
-        drawTeacherMaterialsGrouped();
-        alert(res.message || 'บันทึกใบความรู้เรียบร้อยแล้ว');
+        if (res && Array.isArray(res.materials)) {
+          globalMaterials = res.materials;
+          saveDataCache();
+          drawTeacherMaterialsGrouped();
+        }
       } catch (err) {
-        alert('บันทึกใบความรู้ไม่สำเร็จ: ' + err.message);
+        globalMaterials = prevMat;
+        saveDataCache();
+        drawTeacherMaterialsGrouped();
+        alert('บันทึกใบความรู้ไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
     async function confirmDeleteMaterial(id) {
       if (!confirm('ยืนยันการลบใบความรู้นี้ใช่หรือไม่?')) return;
+      const prevMat = [...globalMaterials];
+      globalMaterials = globalMaterials.filter(m => String(m.id) !== String(id));
+      saveDataCache();
+      drawTeacherMaterialsGrouped();
+
       try {
         const res = await runServer('deleteMaterialData', [id]);
-        globalMaterials = res.materials || await runServer('getMaterialsData', []);
-        drawTeacherMaterialsGrouped();
+        if (res && Array.isArray(res.materials)) {
+          globalMaterials = res.materials;
+          saveDataCache();
+          drawTeacherMaterialsGrouped();
+        }
       } catch (err) {
-        alert('ลบใบความรู้ไม่สำเร็จ: ' + err.message);
+        globalMaterials = prevMat;
+        saveDataCache();
+        drawTeacherMaterialsGrouped();
+        alert('ลบใบความรู้ไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -2169,25 +2403,53 @@
         return;
       }
 
+      const prevAsn = [...globalAssignments];
+      const targetId = id || ('ASN_' + Date.now());
+      const idx = globalAssignments.findIndex(a => String(a.id) === String(id));
+      const asnObj = { id: targetId, title, subject, classGroup, workType, score, date, link, desc, term };
+      if (idx !== -1) globalAssignments[idx] = asnObj;
+      else globalAssignments.push(asnObj);
+
+      bootstrap.Modal.getInstance(document.getElementById('mdlAssignment'))?.hide();
+      saveDataCache();
+      renderAssignments();
+
       try {
-        globalAssignments = await runServer('saveAssignment', [{
+        const serverList = await runServer('saveAssignment', [{
           id, title, subject, classGroup, workType, score, date, link, desc, term
         }]);
-        bootstrap.Modal.getInstance(document.getElementById('mdlAssignment')).hide();
-        renderAssignments();
-        alert('บันทึกภาระงานเรียบร้อยแล้ว');
+        if (Array.isArray(serverList)) {
+          globalAssignments = serverList;
+          saveDataCache();
+          renderAssignments();
+        }
       } catch (err) {
-        alert('บันทึกภาระงานไม่สำเร็จ: ' + err.message);
+        globalAssignments = prevAsn;
+        saveDataCache();
+        renderAssignments();
+        alert('บันทึกภาระงานไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
     async function confirmDeleteAssignment(id) {
       if (!confirm('ยืนยันการลบภาระงานนี้ใช่หรือไม่?')) return;
+      const prevAsn = [...globalAssignments];
+      globalAssignments = globalAssignments.filter(a => String(a.id) !== String(id));
+      saveDataCache();
+      renderAssignments();
+
       try {
-        globalAssignments = await runServer('deleteAssignment', [id]);
-        renderAssignments();
+        const serverList = await runServer('deleteAssignment', [id]);
+        if (Array.isArray(serverList)) {
+          globalAssignments = serverList;
+          saveDataCache();
+          renderAssignments();
+        }
       } catch (err) {
-        alert('ลบภาระงานไม่สำเร็จ: ' + err.message);
+        globalAssignments = prevAsn;
+        saveDataCache();
+        renderAssignments();
+        alert('ลบภาระงานไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -2201,13 +2463,13 @@
     }
 
     async function loadAndRenderGradingTable() {
-      const data = await runServer('getStudentInitialData', []);
-      globalStudents = data.students || [];
-      globalSubjects = data.subjects || [];
-      globalEnrollments = data.enrollments || [];
-      globalAssignments = data.assignments || [];
-      globalSubmissions = data.submissions || [];
       renderGradingTable();
+      try {
+        const data = await runServer('getStudentInitialData', []);
+        applyLoadedDataset(data, true);
+      } catch (err) {
+        console.error('Grading refresh error:', err);
+      }
     }
 
     function renderGradingTable() {
@@ -2348,44 +2610,77 @@
 
     async function saveStudentGrade() {
       if (!activeGradeModalContext) return;
+      const { studentCode, assignmentId } = activeGradeModalContext;
       const scoreVal = document.getElementById('inputGradeScore').value;
       const commentVal = document.getElementById('inputGradeComment').value;
+      const prevSubs = [...globalSubmissions];
+
+      const numericScore = (scoreVal === '' || scoreVal === null || scoreVal === undefined) ? '' : Number(scoreVal);
+      const idx = globalSubmissions.findIndex(s =>
+        normalizeCode(s.studentCode) === normalizeCode(studentCode) && String(s.assignmentId) === String(assignmentId)
+      );
+      const updatedSub = {
+        id: idx !== -1 ? globalSubmissions[idx].id : ('SUB_' + Date.now()),
+        studentCode: normalizeCode(studentCode),
+        assignmentId: String(assignmentId),
+        score: numericScore,
+        link: idx !== -1 ? globalSubmissions[idx].link : '',
+        comment: commentVal,
+        status: 'ตรวจแล้ว',
+        submittedAt: idx !== -1 ? globalSubmissions[idx].submittedAt : ''
+      };
+
+      if (idx !== -1) globalSubmissions[idx] = updatedSub;
+      else globalSubmissions.push(updatedSub);
+
+      bootstrap.Modal.getInstance(document.getElementById('modalGrading'))?.hide();
+      saveDataCache();
+      renderGradingTable();
 
       try {
-        const res = await runServer('saveGradeData', [
-          activeGradeModalContext.studentCode,
-          activeGradeModalContext.assignmentId,
-          scoreVal,
-          commentVal,
-          'ตรวจแล้ว'
-        ]);
-        alert(res.message || 'บันทึกคะแนนเรียบร้อยแล้ว');
-        bootstrap.Modal.getInstance(document.getElementById('modalGrading')).hide();
-        globalSubmissions = await runServer('getSubmissionsData', []);
-        renderGradingTable();
+        await runServer('saveGradeData', [studentCode, assignmentId, scoreVal, commentVal, 'ตรวจแล้ว']);
       } catch (err) {
-        alert('บันทึกคะแนนไม่สำเร็จ: ' + err.message);
+        globalSubmissions = prevSubs;
+        saveDataCache();
+        renderGradingTable();
+        alert('บันทึกคะแนนไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
     async function rejectStudentGrade() {
       if (!activeGradeModalContext) return;
+      const { studentCode, assignmentId } = activeGradeModalContext;
       const commentVal = document.getElementById('inputGradeComment').value || 'กรุณาตรวจสอบและส่งงานใหม่อีกครั้ง';
+      const prevSubs = [...globalSubmissions];
+
+      const idx = globalSubmissions.findIndex(s =>
+        normalizeCode(s.studentCode) === normalizeCode(studentCode) && String(s.assignmentId) === String(assignmentId)
+      );
+      const updatedSub = {
+        id: idx !== -1 ? globalSubmissions[idx].id : ('SUB_' + Date.now()),
+        studentCode: normalizeCode(studentCode),
+        assignmentId: String(assignmentId),
+        score: '',
+        link: idx !== -1 ? globalSubmissions[idx].link : '',
+        comment: commentVal,
+        status: 'ส่งงานผิด',
+        submittedAt: idx !== -1 ? globalSubmissions[idx].submittedAt : ''
+      };
+
+      if (idx !== -1) globalSubmissions[idx] = updatedSub;
+      else globalSubmissions.push(updatedSub);
+
+      bootstrap.Modal.getInstance(document.getElementById('modalGrading'))?.hide();
+      saveDataCache();
+      renderGradingTable();
 
       try {
-        const res = await runServer('saveGradeData', [
-          activeGradeModalContext.studentCode,
-          activeGradeModalContext.assignmentId,
-          '',
-          commentVal,
-          'ส่งงานผิด'
-        ]);
-        alert(res.message || 'แจ้งสถานะส่งงานผิดเรียบร้อยแล้ว');
-        bootstrap.Modal.getInstance(document.getElementById('modalGrading')).hide();
-        globalSubmissions = await runServer('getSubmissionsData', []);
-        renderGradingTable();
+        await runServer('saveGradeData', [studentCode, assignmentId, '', commentVal, 'ส่งงานผิด']);
       } catch (err) {
-        alert('บันทึกสถานะไม่สำเร็จ: ' + err.message);
+        globalSubmissions = prevSubs;
+        saveDataCache();
+        renderGradingTable();
+        alert('บันทึกสถานะไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -2401,6 +2696,10 @@
       populateClassFilterDropdowns();
       populateSubjectFilterDropdowns();
       loadAttendanceList();
+    }
+
+    function getAttendanceCacheKey(cls, sbj, term) {
+      return `att_cache_${term}_${cls}_${sbj}`;
     }
 
     async function loadAttendanceList() {
@@ -2435,10 +2734,14 @@
         return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
       });
 
+      const cacheKey = getAttendanceCacheKey(cls, sbj, term);
+      let cachedRows = null;
       try {
-        const allTermAttRes = await runServer('getAttendanceData', [cls, sbj, '', term]);
-        const allAtt = (allTermAttRes && allTermAttRes.data) ? allTermAttRes.data : [];
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) cachedRows = JSON.parse(raw);
+      } catch (e) {}
 
+      const renderAttRows = (allAtt) => {
         const dayStatusMap = {};
         allAtt.forEach(r => {
           if (r.date === dateVal) {
@@ -2472,8 +2775,21 @@
         }).join('');
 
         renderTeacherAttendanceSummary(classStudents, allAtt, cls, sbj, term);
+      };
+
+      if (Array.isArray(cachedRows)) {
+        renderAttRows(cachedRows);
+      }
+
+      try {
+        const allTermAttRes = await runServer('getAttendanceData', [cls, sbj, '', term]);
+        const allAtt = (allTermAttRes && allTermAttRes.data) ? allTermAttRes.data : [];
+        try { localStorage.setItem(cacheKey, JSON.stringify(allAtt)); } catch (e) {}
+        renderAttRows(allAtt);
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-3">โหลดข้อมูลเช็กชื่อไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
+        if (!Array.isArray(cachedRows)) {
+          tbody.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-3">โหลดข้อมูลเช็กชื่อไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
+        }
       }
     }
 
@@ -2507,12 +2823,42 @@
         return;
       }
 
+      const prevAtt = [...currentAttendanceRows];
+      const filteredOtherDays = currentAttendanceRows.filter(r => r.date !== dateVal);
+      const mergedAtt = filteredOtherDays.concat(listToSave.map((item, idx) => ({
+        rowIndex: 0,
+        attendanceId: 'ATT_LOCAL_' + (Date.now() + idx),
+        date: item.date,
+        studentCode: item.studentCode,
+        classGroup: item.classGroup,
+        subject: item.subject,
+        status: item.status,
+        term: item.term
+      })));
+
+      currentAttendanceRows = mergedAtt;
+      const cacheKey = getAttendanceCacheKey(cls, sbj, term);
+      try { localStorage.setItem(cacheKey, JSON.stringify(mergedAtt)); } catch (e) {}
+
+      const enrolledNames = new Set(
+        globalEnrollments
+          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
+          .map(e => String(e.studentName || '').trim())
+      );
+      const classStudents = globalStudents.filter(s => {
+        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
+        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
+      });
+      renderTeacherAttendanceSummary(classStudents, mergedAtt, cls, sbj, term);
+
       try {
         const res = await runServer('saveBatchAttendance', [listToSave]);
         alert(res.message || 'บันทึกการเช็กชื่อเรียบร้อยแล้ว');
         loadAttendanceList();
       } catch (err) {
-        alert('บันทึกการเช็กชื่อไม่สำเร็จ: ' + err.message);
+        currentAttendanceRows = prevAtt;
+        renderTeacherAttendanceSummary(classStudents, prevAtt, cls, sbj, term);
+        alert('บันทึกการเช็กชื่อไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -2525,12 +2871,31 @@
       if (!cls || !sbj || !dateVal) return;
       if (!confirm(`ยืนยันการลบข้อมูลการเช็กชื่อวันที่ ${dateVal} ของวิชา ${sbj} ใช่หรือไม่?`)) return;
 
+      const prevAtt = [...currentAttendanceRows];
+      const remainingAtt = currentAttendanceRows.filter(r => r.date !== dateVal);
+      currentAttendanceRows = remainingAtt;
+      const cacheKey = getAttendanceCacheKey(cls, sbj, term);
+      try { localStorage.setItem(cacheKey, JSON.stringify(remainingAtt)); } catch (e) {}
+
+      const enrolledNames = new Set(
+        globalEnrollments
+          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
+          .map(e => String(e.studentName || '').trim())
+      );
+      const classStudents = globalStudents.filter(s => {
+        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
+        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
+      });
+      renderTeacherAttendanceSummary(classStudents, remainingAtt, cls, sbj, term);
+
       try {
         const res = await runServer('deleteAttendanceData', [cls, sbj, dateVal, term]);
         alert(res.message || 'ลบข้อมูลเรียบร้อยแล้ว');
         loadAttendanceList();
       } catch (err) {
-        alert('ลบข้อมูลไม่สำเร็จ: ' + err.message);
+        currentAttendanceRows = prevAtt;
+        renderTeacherAttendanceSummary(classStudents, prevAtt, cls, sbj, term);
+        alert('ลบข้อมูลไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -2631,37 +2996,70 @@
 
     async function updateSingleAttendanceStatus(rowIndex, attId, dateStr, studentCode, newStatus) {
       if (!activeAttendanceDetailContext) return;
+      const prevAtt = [...currentAttendanceRows];
+      currentAttendanceRows = currentAttendanceRows.map(r => {
+        const matchRow = (Number(rowIndex) > 0 && Number(r.rowIndex) === Number(rowIndex)) ||
+          (attId && r.attendanceId === attId) ||
+          (r.date === dateStr && normalizeCode(r.studentCode) === normalizeCode(studentCode));
+        return matchRow ? { ...r, status: newStatus } : r;
+      });
+
+      const { classGroup: cls, subjectName: sbj, term } = activeAttendanceDetailContext;
+      try { localStorage.setItem(getAttendanceCacheKey(cls, sbj, term), JSON.stringify(currentAttendanceRows)); } catch (e) {}
+
+      const enrolledNames = new Set(
+        globalEnrollments
+          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
+          .map(e => String(e.studentName || '').trim())
+      );
+      const classStudents = globalStudents.filter(s => {
+        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
+        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
+      });
+      renderTeacherAttendanceSummary(classStudents, currentAttendanceRows, cls, sbj, term);
+
       try {
-        const res = await runServer('updateSingleAttendanceById', [
-          rowIndex, attId,
-          activeAttendanceDetailContext.classGroup,
-          activeAttendanceDetailContext.subjectName,
-          dateStr, studentCode, newStatus
-        ]);
-        if (res && res.success) {
-          loadAttendanceList();
-        }
+        await runServer('updateSingleAttendanceById', [rowIndex, attId, cls, sbj, dateStr, studentCode, newStatus]);
       } catch (err) {
-        alert('แก้ไขสถานะไม่สำเร็จ: ' + err.message);
+        currentAttendanceRows = prevAtt;
+        renderTeacherAttendanceSummary(classStudents, prevAtt, cls, sbj, term);
+        alert('แก้ไขสถานะไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
     async function deleteSingleAttendanceRecord(attId, dateStr, studentCode, statusStr) {
       if (!activeAttendanceDetailContext) return;
       if (!confirm('ยืนยันการลบรายการบันทึกเวลาเรียนนี้ใช่หรือไม่?')) return;
+
+      const { classGroup: cls, subjectName: sbj, term } = activeAttendanceDetailContext;
+      const prevAtt = [...currentAttendanceRows];
+      const nextAtt = currentAttendanceRows.filter(r => {
+        const matchId = attId && r.attendanceId === attId;
+        const matchFields = r.date === dateStr && normalizeCode(r.studentCode) === normalizeCode(studentCode) && (!statusStr || r.status === statusStr);
+        return !(matchId || matchFields);
+      });
+
+      currentAttendanceRows = nextAtt;
+      try { localStorage.setItem(getAttendanceCacheKey(cls, sbj, term), JSON.stringify(nextAtt)); } catch (e) {}
+      bootstrap.Modal.getInstance(document.getElementById('mdlStudentAttendanceDetail'))?.hide();
+
+      const enrolledNames = new Set(
+        globalEnrollments
+          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
+          .map(e => String(e.studentName || '').trim())
+      );
+      const classStudents = globalStudents.filter(s => {
+        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
+        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
+      });
+      renderTeacherAttendanceSummary(classStudents, nextAtt, cls, sbj, term);
+
       try {
-        const res = await runServer('deleteSingleAttendanceById', [
-          attId,
-          activeAttendanceDetailContext.classGroup,
-          activeAttendanceDetailContext.subjectName,
-          dateStr, studentCode, statusStr,
-          activeAttendanceDetailContext.term
-        ]);
-        alert(res.message || 'ลบรายการเรียบร้อยแล้ว');
-        bootstrap.Modal.getInstance(document.getElementById('mdlStudentAttendanceDetail')).hide();
-        loadAttendanceList();
+        await runServer('deleteSingleAttendanceById', [attId, cls, sbj, dateStr, studentCode, statusStr, term]);
       } catch (err) {
-        alert('ลบรายการไม่สำเร็จ: ' + err.message);
+        currentAttendanceRows = prevAtt;
+        renderTeacherAttendanceSummary(classStudents, prevAtt, cls, sbj, term);
+        alert('ลบรายการไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -2817,10 +3215,22 @@
         return;
       }
 
+      loadDataCache();
+      const localFound = globalStudents.find(s => {
+        const sCode = normalizeCode(s.studentCode);
+        const sClass = String(s.classGroup || '').trim();
+        return (sCode === code || sCode.replace(/^0+/, '') === code.replace(/^0+/, '')) && sClass === cls;
+      });
+
+      if (localFound) {
+        loggedInStudent = localFound;
+        renderStudentDashboardAfterLogin(loggedInStudent);
+      }
+
       try {
         const res = await runServer('checkStudentLogin', [code, cls]);
         if (!res || !res.success) {
-          alert((res && res.message) || 'ไม่พบข้อมูลนักเรียน');
+          if (!localFound) alert((res && res.message) || 'ไม่พบข้อมูลนักเรียน');
           return;
         }
 
@@ -2830,11 +3240,12 @@
         globalAssignments = res.assignments || globalAssignments;
         globalSubmissions = res.submissions || globalSubmissions;
         globalMaterials = res.materials || globalMaterials;
+        saveDataCache();
 
         syncTermOptionsFromData();
         renderStudentDashboardAfterLogin(loggedInStudent);
       } catch (err) {
-        alert('เกิดข้อผิดพลาดในการค้นหาข้อมูล: ' + err.message);
+        if (!localFound) alert('เกิดข้อผิดพลาดในการค้นหาข้อมูล: ' + err.message);
       }
     }
 
@@ -3013,17 +3424,38 @@
         return;
       }
 
+      const code = normalizeCode(loggedInStudent.studentCode);
+      const prevSubs = [...globalSubmissions];
+      const idx = globalSubmissions.findIndex(s =>
+        normalizeCode(s.studentCode) === code && String(s.assignmentId) === String(assignmentId)
+      );
+      const subObj = {
+        id: idx !== -1 ? globalSubmissions[idx].id : ('SUB_' + Date.now()),
+        studentCode: code,
+        assignmentId: String(assignmentId),
+        score: idx !== -1 ? globalSubmissions[idx].score : '',
+        link: linkVal,
+        comment: idx !== -1 ? globalSubmissions[idx].comment : '',
+        status: 'ส่งแล้ว',
+        submittedAt: 'กำลังส่ง'
+      };
+      if (idx !== -1) globalSubmissions[idx] = subObj;
+      else globalSubmissions.push(subObj);
+
+      saveDataCache();
+      renderStudentDashboardAfterLogin(loggedInStudent);
+
       try {
-        const res = await runServer('submitStudentWork', [
-          normalizeCode(loggedInStudent.studentCode),
-          assignmentId,
-          linkVal
-        ]);
+        const res = await runServer('submitStudentWork', [code, assignmentId, linkVal]);
         alert(res.message || 'ส่งงานเรียบร้อยแล้ว');
         globalSubmissions = await runServer('getSubmissionsData', []);
+        saveDataCache();
         renderStudentDashboardAfterLogin(loggedInStudent);
       } catch (err) {
-        alert('ส่งงานไม่สำเร็จ: ' + err.message);
+        globalSubmissions = prevSubs;
+        saveDataCache();
+        renderStudentDashboardAfterLogin(loggedInStudent);
+        alert('ส่งงานไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
@@ -3070,20 +3502,33 @@
         return;
       }
 
+      const code = normalizeCode(loggedInStudent.studentCode);
+      const term = getCurrentTerm();
+      const cacheKey = `std_att_${term}_${loggedInStudent.classGroup}_${code}`;
+
+      let cached = null;
       try {
-        const res = await runServer('getAttendanceData', [
-          loggedInStudent.classGroup,
-          '',
-          '',
-          getCurrentTerm()
-        ]);
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) cached = JSON.parse(raw);
+      } catch (e) {}
+
+      if (Array.isArray(cached)) {
+        currentStudentAttendance = cached;
+        card.style.display = 'block';
+        filterStudentAttendanceBySubject();
+      }
+
+      try {
+        const res = await runServer('getAttendanceData', [loggedInStudent.classGroup, '', '', term]);
         const allClassAtt = (res && res.data) ? res.data : [];
-        const code = normalizeCode(loggedInStudent.studentCode);
         currentStudentAttendance = allClassAtt.filter(r => normalizeCode(r.studentCode) === code);
+        try { localStorage.setItem(cacheKey, JSON.stringify(currentStudentAttendance)); } catch (e) {}
         card.style.display = 'block';
         filterStudentAttendanceBySubject();
       } catch (err) {
-        alert('โหลดข้อมูลเวลาเรียนไม่สำเร็จ: ' + err.message);
+        if (!Array.isArray(cached)) {
+          alert('โหลดข้อมูลเวลาเรียนไม่สำเร็จ: ' + err.message);
+        }
       }
     }
 
