@@ -89,6 +89,55 @@
       left: auto;
       background-color: transparent;
     }
+    /* ตรึงคอลัมน์ที่ 1 (รหัส) และคอลัมน์ที่ 2 (ชื่อ-นามสกุล) พร้อมกัน */
+    .table-sticky-freeze.freeze-two-cols thead th:nth-child(1),
+    .table-sticky-freeze.freeze-two-cols tbody td:nth-child(1),
+    .table-sticky-freeze.freeze-two-cols tbody th:nth-child(1) {
+      position: sticky;
+      left: 0;
+      min-width: 90px;
+      max-width: 110px;
+      background-color: #ffffff;
+    }
+    .table-sticky-freeze.freeze-two-cols thead th:nth-child(1) {
+      z-index: 4;
+      background-color: #f8f9fa;
+    }
+    .table-sticky-freeze.freeze-two-cols tbody td:nth-child(1),
+    .table-sticky-freeze.freeze-two-cols tbody th:nth-child(1) {
+      z-index: 2;
+    }
+    .table-sticky-freeze.freeze-two-cols thead th:nth-child(2),
+    .table-sticky-freeze.freeze-two-cols tbody td:nth-child(2),
+    .table-sticky-freeze.freeze-two-cols tbody th:nth-child(2) {
+      position: sticky;
+      left: 90px;
+      min-width: 190px;
+      background-color: #ffffff;
+      box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.12);
+    }
+    .table-sticky-freeze.freeze-two-cols thead th:nth-child(2) {
+      z-index: 4;
+      background-color: #f8f9fa;
+    }
+    .table-sticky-freeze.freeze-two-cols tbody td:nth-child(2),
+    .table-sticky-freeze.freeze-two-cols tbody th:nth-child(2) {
+      z-index: 2;
+    }
+    .table-sticky-freeze.freeze-two-cols tbody tr:hover td:nth-child(1),
+    .table-sticky-freeze.freeze-two-cols tbody tr:hover td:nth-child(2) {
+      background-color: #f8f9fa;
+    }
+    /* ล็อกความสูงแถวรายชื่อนักเรียนและป้องกันข้อความตกบรรทัดซ้อนทับ */
+    .table-student-row-lock tbody tr {
+      height: 44px;
+    }
+    .table-student-row-lock tbody td.student-name-cell {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 240px;
+    }
     .table-report-single-line th,
     .table-report-single-line td {
       white-space: nowrap !important;
@@ -439,7 +488,7 @@
                 </div>
               </div>
               <div class="table-responsive" style="max-height: 480px; overflow: auto;">
-                <table class="table table-hover align-middle table-sticky-freeze">
+                <table class="table table-hover align-middle table-sticky-freeze freeze-two-cols table-student-row-lock">
                   <thead>
                     <tr>
                       <th>รหัสนักเรียน</th>
@@ -583,7 +632,7 @@
                 </div>
               </div>
               <div class="table-responsive" style="max-height: 520px; overflow: auto;">
-                <table id="tbl-grading-main" class="table table-bordered table-hover align-middle table-sticky-freeze">
+                <table id="tbl-grading-main" class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols table-student-row-lock">
                   <thead id="tbl-grading-header"></thead>
                   <tbody id="tbl-grading-body"></tbody>
                 </table>
@@ -625,7 +674,7 @@
               </div>
 
               <div class="table-responsive" style="max-height: 420px; overflow: auto;">
-                <table class="table table-hover align-middle table-sticky-freeze mb-0">
+                <table class="table table-hover align-middle table-sticky-freeze freeze-two-cols table-student-row-lock mb-0">
                   <thead>
                     <tr>
                       <th style="width: 110px;">รหัสนักเรียน</th>
@@ -649,7 +698,7 @@
                 </button>
               </div>
               <div class="table-responsive" style="max-height: 440px; overflow: auto;">
-                <table id="tbl-teacher-att-summary-main" class="table table-bordered table-hover align-middle table-sticky-freeze mb-0">
+                <table id="tbl-teacher-att-summary-main" class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols table-student-row-lock mb-0">
                   <thead>
                     <tr>
                       <th class="text-center">รหัส</th>
@@ -1718,7 +1767,7 @@
         return `
           <tr>
             <td class="fw-bold">${escapeHtml(normalizeCode(s.studentCode))}</td>
-            <td>${escapeHtml(s.name)}</td>
+            <td class="student-name-cell" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</td>
             <td>${escapeHtml(s.gender || '-')}</td>
             <td><span class="badge bg-light text-dark border">${escapeHtml(s.classGroup)}</span></td>
             <td>
@@ -2475,7 +2524,7 @@
         return `
           <tr>
             <td class="fw-bold">${escapeHtml(code)}</td>
-            <td>${escapeHtml(std.name)}</td>
+            <td class="student-name-cell" title="${escapeHtml(std.name)}">${escapeHtml(std.name)}</td>
             <td>${escapeHtml(std.classGroup)}</td>
             ${cells}
           </tr>
@@ -2648,7 +2697,7 @@
               <label class="form-check-label small fw-bold" for="att_${escapeHtml(code)}_${sName}">${sName}</label>
             </div>
           `).join('');
-          return `<tr><td class="fw-bold">${escapeHtml(code)}</td><td>${escapeHtml(std.name)}</td><td class="text-center">${radios}</td></tr>`;
+          return `<tr><td class="fw-bold">${escapeHtml(code)}</td><td class="student-name-cell" title="${escapeHtml(std.name)}">${escapeHtml(std.name)}</td><td class="text-center">${radios}</td></tr>`;
         }).join('');
 
         renderTeacherAttendanceSummary(classStudents, allAtt, cls, sbj, term);
@@ -2782,7 +2831,7 @@
         return `
           <tr>
             <td class="text-center fw-bold">${escapeHtml(code)}</td>
-            <td>${escapeHtml(std.name)}</td>
+            <td class="student-name-cell" title="${escapeHtml(std.name)}">${escapeHtml(std.name)}</td>
             <td class="text-center text-success fw-bold">${present}</td>
             <td class="text-center text-warning fw-bold">${late}</td>
             <td class="text-center text-info fw-bold">${leave}</td>
@@ -2954,7 +3003,7 @@
       );
 
       container.innerHTML = `
-        <table id="tbl-reports-export" class="table table-bordered table-hover align-middle table-report-single-line table-sticky-freeze mb-0">
+        <table id="tbl-reports-export" class="table table-bordered table-hover align-middle table-report-single-line table-sticky-freeze freeze-two-cols table-student-row-lock mb-0">
           <thead>
             <tr>
               <th style="width: 90px;">รหัส</th>
@@ -2981,7 +3030,7 @@
               return `
                 <tr>
                   <td class="fw-bold">${escapeHtml(code)}</td>
-                  <td class="col-std-name">${escapeHtml(std.name)}</td>
+                  <td class="col-std-name student-name-cell" title="${escapeHtml(std.name)}">${escapeHtml(std.name)}</td>
                   <td class="text-center">${escapeHtml(std.classGroup)}</td>
                   ${scoreCells}
                   <td class="text-center fw-bold text-primary">${earned}</td>
