@@ -1089,7 +1089,7 @@
     </div>
   </div>
 
-  <!-- Modal 6: Grading (ขยายเป็น modal-lg เพื่อพรีวิวผลงาน Drive / Canva ในหน้าเว็บ) -->
+  <!-- Modal 6: Grading -->
   <div class="modal fade" id="modalGrading" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
@@ -1409,77 +1409,136 @@
       return '0';
     }
 
-    // --- Helper แปลงลิงก์ Google Drive / Canva / ลิงก์ทั่วไปเป็นตัวฝังในหน้าเว็บ ---
+    // --- Helper แยกลิงก์ (รองรับหลายลิงก์คั่นด้วย , หรือขึ้นบรรทัดใหม่) และแปลง Drive Folder / File / Canva ---
+    function splitSubmissionUrls(rawInput) {
+      const str = String(rawInput || '').trim();
+      if (!str) return [];
+      const parts = str.split(/[\r\n]+|,\s*(?=https?:\/\/)/i)
+        .map(item => item.trim())
+        .filter(Boolean);
+      return parts.length > 0 ? parts : [str];
+    }
+
     function resolveEmbedUrl(rawUrl) {
       const urlStr = String(rawUrl || '').trim();
-      if (!urlStr) return { embedUrl: '', kind: 'none', originalUrl: '' };
+      if (!urlStr) return { embedUrl: '', kind: 'none', originalUrl: '', needsAsyncResolve: false };
 
+      // 1. Google Drive Folder: /drive/folders/<ID>
+      const driveFolderMatch = urlStr.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?)?folders\/([a-zA-Z0-9_-]+)/);
+      if (driveFolderMatch) {
+        return {
+          embedUrl: `https://drive.google.com/embeddedfolderview?id=${driveFolderMatch[1]}#grid`,
+          kind: 'drive-folder',
+          originalUrl: urlStr,
+          needsAsyncResolve: false
+        };
+      }
+
+      // 2. Google Drive File: /file/d/<ID>/..., /open?id=<ID>, /uc?id=<ID>
       const driveFileMatch = urlStr.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
       if (driveFileMatch) {
         return {
           embedUrl: `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`,
           kind: 'drive',
-          originalUrl: urlStr
+          originalUrl: urlStr,
+          needsAsyncResolve: false
         };
       }
       const driveIdParamMatch = urlStr.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      if (urlStr.includes('drive.google.com') && driveIdParamMatch) {
+      if (/drive\.google\.com/i.test(urlStr) && driveIdParamMatch) {
         return {
           embedUrl: `https://drive.google.com/file/d/${driveIdParamMatch[1]}/preview`,
           kind: 'drive',
-          originalUrl: urlStr
+          originalUrl: urlStr,
+          needsAsyncResolve: false
         };
       }
+
+      // 3. Google Docs / Sheets / Slides
       const googleDocsMatch = urlStr.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
       if (googleDocsMatch) {
         return {
           embedUrl: `https://docs.google.com/${googleDocsMatch[1]}/d/${googleDocsMatch[2]}/preview`,
           kind: 'drive',
-          originalUrl: urlStr
+          originalUrl: urlStr,
+          needsAsyncResolve: false
         };
       }
 
-      const canvaMatch = urlStr.match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/);
-      if (canvaMatch) {
-        const cleanCanva = urlStr.split('?')[0].replace(/\/(view|edit)\/?$/i, '');
+      // 4. Canva Design URL เต็ม: canva.com/design/<ID>/...
+      const canvaDesignMatch = urlStr.match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/);
+      if (canvaDesignMatch) {
         return {
-          embedUrl: `${cleanCanva}/view?embed`,
+          embedUrl: `https://www.canva.com/design/${canvaDesignMatch[1]}/view?embed`,
           kind: 'canva',
-          originalUrl: urlStr
+          originalUrl: urlStr,
+          needsAsyncResolve: false
         };
       }
 
+      // 5. Canva Short Link: canva.link/... (คลี่ redirect ผ่าน GAS ก่อนฝัง)
+      if (/^https?:\/\/(?:www\.)?canva\.link\//i.test(urlStr)) {
+        return {
+          embedUrl: '',
+          kind: 'canva',
+          originalUrl: urlStr,
+          needsAsyncResolve: true
+        };
+      }
+
+      // 6. ลิงก์ทั่วไป
       return {
         embedUrl: urlStr,
         kind: 'link',
-        originalUrl: urlStr
+        originalUrl: urlStr,
+        needsAsyncResolve: false
       };
     }
 
-    function buildInlineSubmissionViewerHtml(rawUrl, frameId = 'submission-inline-frame', heightPx = 420) {
+    function buildSingleEmbedCardHtml(rawUrl, frameId, heightPx, itemIndex = 0, totalItems = 1) {
       const info = resolveEmbedUrl(rawUrl);
-      if (!info.originalUrl) {
-        return '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>';
-      }
-      const kindLabel = info.kind === 'canva'
-        ? 'Canva Embed'
-        : (info.kind === 'drive' ? 'Google Drive Preview' : 'เว็บฝังในหน้า');
+      if (!info.originalUrl) return '';
+
+      const kindMap = {
+        'drive-folder': 'Google Drive Folder',
+        'drive': 'Google Drive Preview',
+        'canva': 'Canva Embed',
+        'link': 'เว็บฝังในหน้า'
+      };
+      const kindLabel = kindMap[info.kind] || 'เว็บฝังในหน้า';
+      const itemBadge = totalItems > 1 ? `<span class="badge bg-dark me-1">ลิงก์ที่ ${itemIndex + 1}/${totalItems}</span>` : '';
       const safeFrameId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const asyncAttr = info.needsAsyncResolve ? `data-resolve-short-url="${escapeHtml(info.originalUrl)}"` : '';
+      const iframeSrcAttr = info.embedUrl ? `src="${escapeHtml(info.embedUrl)}"` : '';
 
       return `
-        <div class="border rounded bg-white p-2">
+        <div class="border rounded bg-white p-2 ${itemIndex < totalItems - 1 ? 'mb-3' : ''}">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <span class="badge bg-primary-subtle text-primary border">${escapeHtml(kindLabel)}</span>
-            <button type="button" class="btn btn-sm btn-outline-secondary"
-              onclick="toggleInlineFrameCollapse('${escapeHtml(safeFrameId)}', this)">
-              <i class="bi bi-arrows-collapse me-1"></i> ซ่อน/แสดงกรอบ
-            </button>
+            <div>
+              ${itemBadge}
+              <span class="badge bg-primary-subtle text-primary border">${escapeHtml(kindLabel)}</span>
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+              <button type="button" class="btn btn-sm btn-outline-secondary"
+                onclick="toggleInlineFrameCollapse('${escapeHtml(safeFrameId)}', this)">
+                <i class="bi bi-arrows-collapse me-1"></i> ซ่อน/แสดงกรอบ
+              </button>
+              <a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer"
+                class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-box-arrow-up-right me-1"></i> เปิดลิงก์ต้นทาง
+              </a>
+            </div>
           </div>
-          <div id="${escapeHtml(safeFrameId)}_wrap" style="width: 100%; height: ${Number(heightPx) || 420}px; border-radius: 8px; overflow: hidden; border: 1px solid #dee2e6;">
+          <div class="small text-break text-muted bg-light rounded px-2 py-1 mb-2 border">
+            ลิงก์ที่ส่ง: <span class="text-dark">${escapeHtml(info.originalUrl)}</span>
+          </div>
+          <div id="${escapeHtml(safeFrameId)}_wrap" style="width: 100%; height: ${Number(heightPx) || 420}px; border-radius: 8px; overflow: hidden; border: 1px solid #dee2e6; position: relative;">
+            ${info.needsAsyncResolve ? `<div id="${escapeHtml(safeFrameId)}_loading" class="d-flex align-items-center justify-content-center h-100 text-muted bg-light"><span class="spinner-border spinner-border-sm me-2"></span> กำลังแปลงลิงก์ Canva เพื่อแสดงในหน้า...</div>` : ''}
             <iframe
               id="${escapeHtml(safeFrameId)}"
-              src="${escapeHtml(info.embedUrl)}"
-              style="width: 100%; height: 100%; border: 0;"
+              ${iframeSrcAttr}
+              ${asyncAttr}
+              style="width: 100%; height: 100%; border: 0; ${info.needsAsyncResolve ? 'display:none;' : ''}"
               allow="fullscreen"
               allowfullscreen
               loading="lazy">
@@ -1487,6 +1546,36 @@
           </div>
         </div>
       `;
+    }
+
+    function buildInlineSubmissionViewerHtml(rawUrl, frameIdPrefix = 'submission-inline-frame', heightPx = 420) {
+      const urls = splitSubmissionUrls(rawUrl);
+      if (urls.length === 0) {
+        return '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>';
+      }
+      return urls.map((u, idx) =>
+        buildSingleEmbedCardHtml(u, `${frameIdPrefix}_${idx}`, heightPx, idx, urls.length)
+      ).join('');
+    }
+
+    async function hydrateAsyncCanvaLinks(rootEl = document) {
+      const frames = rootEl.querySelectorAll('iframe[data-resolve-short-url]');
+      for (const frame of frames) {
+        const shortUrl = frame.getAttribute('data-resolve-short-url');
+        frame.removeAttribute('data-resolve-short-url');
+        const loadingEl = document.getElementById(`${frame.id}_loading`);
+        try {
+          const res = await runServer('resolveFinalUrl', [shortUrl]);
+          const finalUrl = (res && res.finalUrl) ? res.finalUrl : shortUrl;
+          const resolved = resolveEmbedUrl(finalUrl);
+          frame.src = resolved.embedUrl || finalUrl;
+        } catch (err) {
+          frame.src = shortUrl;
+        } finally {
+          if (loadingEl) loadingEl.remove();
+          frame.style.display = 'block';
+        }
+      }
     }
 
     function toggleInlineFrameCollapse(frameId, btnEl) {
@@ -2697,6 +2786,7 @@
       const subContentEl = document.getElementById('gradeSubmissionContent');
       if (sub && sub.link) {
         subContentEl.innerHTML = buildInlineSubmissionViewerHtml(sub.link, `grade_${code}_${assignmentId}`, 440);
+        hydrateAsyncCanvaLinks(subContentEl);
       } else if (sub && sub.status) {
         subContentEl.innerHTML = `<span class="badge bg-secondary">${escapeHtml(sub.status)}</span> <span class="text-muted small">(ไม่มีลิงก์แนบ)</span>`;
       } else {
@@ -3439,7 +3529,7 @@
             ${(sub && sub.comment) ? `<div class="alert alert-warning py-2 px-3 small mb-2"><strong>ข้อเสนอแนะจากครู:</strong> ${escapeHtml(sub.comment)}</div>` : ''}
             <div class="input-group input-group-sm mt-2">
               <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
-              <input type="url" id="${inputId}" class="form-control" value="${escapeHtml(existingLink)}" placeholder="วางลิงก์ผลงาน (Google Drive, Canva, Doc ฯลฯ)...">
+              <input type="text" id="${inputId}" class="form-control" value="${escapeHtml(existingLink)}" placeholder="วางลิงก์ผลงาน (Google Drive, Canva, Doc ฯลฯ ถ้ามีหลายลิงก์คั่นด้วย ,)...">
               <button class="btn btn-primary fw-bold px-3" onclick="submitStudentAssignment('${escapeHtml(asn.id)}', '${inputId}')">
                 <i class="bi bi-send me-1"></i> ส่งงาน
               </button>
@@ -3448,6 +3538,8 @@
           </div>
         `;
       }).join('');
+
+      hydrateAsyncCanvaLinks(container);
     }
 
     async function submitStudentAssignment(assignmentId, inputId) {
