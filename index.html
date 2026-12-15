@@ -133,7 +133,6 @@
       left: auto;
       background-color: transparent;
     }
-    /* ตรึงคอลัมน์ที่ 1 (รหัส) และคอลัมน์ที่ 2 (ชื่อ-นามสกุล) พร้อมกัน */
     .table-sticky-freeze.freeze-two-cols thead th:nth-child(1),
     .table-sticky-freeze.freeze-two-cols tbody td:nth-child(1),
     .table-sticky-freeze.freeze-two-cols tbody th:nth-child(1) {
@@ -172,7 +171,6 @@
     .table-sticky-freeze.freeze-two-cols tbody tr:hover td:nth-child(2) {
       background-color: #f8f9fa;
     }
-    /* ล็อกความสูงแถวรายชื่อนักเรียนและป้องกันข้อความตกบรรทัดซ้อนทับ */
     .table-student-row-lock tbody tr {
       height: 44px;
     }
@@ -1091,9 +1089,9 @@
     </div>
   </div>
 
-  <!-- Modal 6: Grading -->
+  <!-- Modal 6: Grading (ขยายเป็น modal-lg เพื่อพรีวิวผลงาน Drive / Canva ในหน้าเว็บ) -->
   <div class="modal fade" id="modalGrading" tabindex="-1">
-    <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header modal-header-custom">
           <h5 class="modal-title fw-bold"><i class="bi bi-check2-square me-2"></i>ตรวจงานและให้คะแนน</h5>
@@ -1104,7 +1102,7 @@
           <div class="small text-muted mb-1" id="gradeSubjectTask">-</div>
           <div class="small fw-bold text-success mb-3" id="gradeMaxScore">-</div>
           <div class="p-3 bg-light rounded border mb-3">
-            <div class="small text-muted mb-1">ผลงานที่นักเรียนส่ง:</div>
+            <div class="small text-muted mb-2">ผลงานที่นักเรียนส่ง:</div>
             <div id="gradeSubmissionContent">-</div>
           </div>
           <div class="mb-3">
@@ -1409,6 +1407,98 @@
       if (pct >= 55) return '1.5';
       if (pct >= 50) return '1';
       return '0';
+    }
+
+    // --- Helper แปลงลิงก์ Google Drive / Canva / ลิงก์ทั่วไปเป็นตัวฝังในหน้าเว็บ ---
+    function resolveEmbedUrl(rawUrl) {
+      const urlStr = String(rawUrl || '').trim();
+      if (!urlStr) return { embedUrl: '', kind: 'none', originalUrl: '' };
+
+      const driveFileMatch = urlStr.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveFileMatch) {
+        return {
+          embedUrl: `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`,
+          kind: 'drive',
+          originalUrl: urlStr
+        };
+      }
+      const driveIdParamMatch = urlStr.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (urlStr.includes('drive.google.com') && driveIdParamMatch) {
+        return {
+          embedUrl: `https://drive.google.com/file/d/${driveIdParamMatch[1]}/preview`,
+          kind: 'drive',
+          originalUrl: urlStr
+        };
+      }
+      const googleDocsMatch = urlStr.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
+      if (googleDocsMatch) {
+        return {
+          embedUrl: `https://docs.google.com/${googleDocsMatch[1]}/d/${googleDocsMatch[2]}/preview`,
+          kind: 'drive',
+          originalUrl: urlStr
+        };
+      }
+
+      const canvaMatch = urlStr.match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/);
+      if (canvaMatch) {
+        const cleanCanva = urlStr.split('?')[0].replace(/\/(view|edit)\/?$/i, '');
+        return {
+          embedUrl: `${cleanCanva}/view?embed`,
+          kind: 'canva',
+          originalUrl: urlStr
+        };
+      }
+
+      return {
+        embedUrl: urlStr,
+        kind: 'link',
+        originalUrl: urlStr
+      };
+    }
+
+    function buildInlineSubmissionViewerHtml(rawUrl, frameId = 'submission-inline-frame', heightPx = 420) {
+      const info = resolveEmbedUrl(rawUrl);
+      if (!info.originalUrl) {
+        return '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>';
+      }
+      const kindLabel = info.kind === 'canva'
+        ? 'Canva Embed'
+        : (info.kind === 'drive' ? 'Google Drive Preview' : 'เว็บฝังในหน้า');
+      const safeFrameId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+      return `
+        <div class="border rounded bg-white p-2">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="badge bg-primary-subtle text-primary border">${escapeHtml(kindLabel)}</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+              onclick="toggleInlineFrameCollapse('${escapeHtml(safeFrameId)}', this)">
+              <i class="bi bi-arrows-collapse me-1"></i> ซ่อน/แสดงกรอบ
+            </button>
+          </div>
+          <div id="${escapeHtml(safeFrameId)}_wrap" style="width: 100%; height: ${Number(heightPx) || 420}px; border-radius: 8px; overflow: hidden; border: 1px solid #dee2e6;">
+            <iframe
+              id="${escapeHtml(safeFrameId)}"
+              src="${escapeHtml(info.embedUrl)}"
+              style="width: 100%; height: 100%; border: 0;"
+              allow="fullscreen"
+              allowfullscreen
+              loading="lazy">
+            </iframe>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleInlineFrameCollapse(frameId, btnEl) {
+      const wrap = document.getElementById(`${frameId}_wrap`);
+      if (!wrap) return;
+      const isHidden = wrap.style.display === 'none';
+      wrap.style.display = isHidden ? 'block' : 'none';
+      if (btnEl) {
+        btnEl.innerHTML = isHidden
+          ? '<i class="bi bi-arrows-collapse me-1"></i> ซ่อน/แสดงกรอบ'
+          : '<i class="bi bi-arrows-expand me-1"></i> แสดงกรอบ';
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -2606,7 +2696,7 @@
 
       const subContentEl = document.getElementById('gradeSubmissionContent');
       if (sub && sub.link) {
-        subContentEl.innerHTML = `<a href="${escapeHtml(sub.link)}" target="_blank" class="fw-bold text-primary"><i class="bi bi-link-45deg me-1"></i>เปิดดูลิงก์ผลงานที่ส่ง</a>`;
+        subContentEl.innerHTML = buildInlineSubmissionViewerHtml(sub.link, `grade_${code}_${assignmentId}`, 440);
       } else if (sub && sub.status) {
         subContentEl.innerHTML = `<span class="badge bg-secondary">${escapeHtml(sub.status)}</span> <span class="text-muted small">(ไม่มีลิงก์แนบ)</span>`;
       } else {
@@ -3328,6 +3418,10 @@
           ? `<span class="badge bg-primary fs-6 ms-2">คะแนน: ${Number(sub.score)} / ${Number(asn.score || 0)}</span>`
           : `<span class="badge bg-light text-dark border ms-2">คะแนนเต็ม ${Number(asn.score || 0)}</span>`;
 
+        const previewBlock = existingLink
+          ? `<div class="mt-3">${buildInlineSubmissionViewerHtml(existingLink, `std_sub_${stdCode}_${asn.id}`, 360)}</div>`
+          : '';
+
         return `
           <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
@@ -3339,7 +3433,6 @@
                 ${asn.desc ? `<p class="text-muted small mb-1">${escapeHtml(asn.desc)}</p>` : ''}
                 <div class="small text-muted">
                   <i class="bi bi-calendar-event me-1"></i> กำหนดส่ง: ${escapeHtml(formatDateDisplay(asn.date))}
-                  ${asn.link ? ` | <a href="${escapeHtml(asn.link)}" target="_blank">เปิดใบงาน/สื่อ</a>` : ''}
                 </div>
               </div>
             </div>
@@ -3351,6 +3444,7 @@
                 <i class="bi bi-send me-1"></i> ส่งงาน
               </button>
             </div>
+            ${previewBlock}
           </div>
         `;
       }).join('');
