@@ -1409,7 +1409,6 @@
       return '0';
     }
 
-    // --- Helper แยกลิงก์ (รองรับหลายลิงก์คั่นด้วย , หรือขึ้นบรรทัดใหม่) และแปลง Drive Folder / File / Canva ---
     function splitSubmissionUrls(rawInput) {
       const str = String(rawInput || '').trim();
       if (!str) return [];
@@ -1419,11 +1418,18 @@
       return parts.length > 0 ? parts : [str];
     }
 
+    function formatCanvaEmbedUrl(urlStr) {
+      const match = String(urlStr || '').match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/i);
+      if (match && match[1]) {
+        return `https://www.canva.com/design/${match[1]}/view?embed`;
+      }
+      return '';
+    }
+
     function resolveEmbedUrl(rawUrl) {
       const urlStr = String(rawUrl || '').trim();
       if (!urlStr) return { embedUrl: '', kind: 'none', originalUrl: '', needsAsyncResolve: false };
 
-      // 1. Google Drive Folder: /drive/folders/<ID>
       const driveFolderMatch = urlStr.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?)?folders\/([a-zA-Z0-9_-]+)/);
       if (driveFolderMatch) {
         return {
@@ -1434,7 +1440,6 @@
         };
       }
 
-      // 2. Google Drive File: /file/d/<ID>/..., /open?id=<ID>, /uc?id=<ID>
       const driveFileMatch = urlStr.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
       if (driveFileMatch) {
         return {
@@ -1444,6 +1449,7 @@
           needsAsyncResolve: false
         };
       }
+
       const driveIdParamMatch = urlStr.match(/[?&]id=([a-zA-Z0-9_-]+)/);
       if (/drive\.google\.com/i.test(urlStr) && driveIdParamMatch) {
         return {
@@ -1454,7 +1460,6 @@
         };
       }
 
-      // 3. Google Docs / Sheets / Slides
       const googleDocsMatch = urlStr.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
       if (googleDocsMatch) {
         return {
@@ -1465,18 +1470,16 @@
         };
       }
 
-      // 4. Canva Design URL เต็ม: canva.com/design/<ID>/...
-      const canvaDesignMatch = urlStr.match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/);
-      if (canvaDesignMatch) {
+      const canvaEmbed = formatCanvaEmbedUrl(urlStr);
+      if (canvaEmbed) {
         return {
-          embedUrl: `https://www.canva.com/design/${canvaDesignMatch[1]}/view?embed`,
+          embedUrl: canvaEmbed,
           kind: 'canva',
           originalUrl: urlStr,
           needsAsyncResolve: false
         };
       }
 
-      // 5. Canva Short Link: canva.link/... (คลี่ redirect ผ่าน GAS ก่อนฝัง)
       if (/^https?:\/\/(?:www\.)?canva\.link\//i.test(urlStr)) {
         return {
           embedUrl: '',
@@ -1486,7 +1489,6 @@
         };
       }
 
-      // 6. ลิงก์ทั่วไป
       return {
         embedUrl: urlStr,
         kind: 'link',
@@ -1567,8 +1569,8 @@
         try {
           const res = await runServer('resolveFinalUrl', [shortUrl]);
           const finalUrl = (res && res.finalUrl) ? res.finalUrl : shortUrl;
-          const resolved = resolveEmbedUrl(finalUrl);
-          frame.src = resolved.embedUrl || finalUrl;
+          const canvaEmbed = formatCanvaEmbedUrl(finalUrl);
+          frame.src = canvaEmbed || finalUrl;
         } catch (err) {
           frame.src = shortUrl;
         } finally {
