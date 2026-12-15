@@ -85,6 +85,32 @@
     .btn-close-white {
       filter: invert(1) grayscale(100%) brightness(200%);
     }
+        .table-sticky-freeze {
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .table-sticky-freeze thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background-color: #f8f9fa;
+    }
+    .table-sticky-freeze thead th:first-child {
+      left: 0;
+      z-index: 4;
+    }
+    .table-sticky-freeze tbody td:first-child,
+    .table-sticky-freeze tbody th:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background-color: #ffffff;
+    }
+    .table-sticky-freeze tbody tr:hover td:first-child,
+    .table-sticky-freeze tbody tr:hover th:first-child {
+      background-color: #f8f9fa;
+    }
+
   </style>
 </head>
 <body>
