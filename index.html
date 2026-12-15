@@ -59,6 +59,36 @@
       font-weight: 700;
       vertical-align: middle;
     }
+    .table-sticky-freeze {
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .table-sticky-freeze thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background-color: #f8f9fa;
+    }
+    .table-sticky-freeze thead th:first-child {
+      left: 0;
+      z-index: 4;
+    }
+    .table-sticky-freeze tbody td:first-child,
+    .table-sticky-freeze tbody th:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background-color: #ffffff;
+    }
+    .table-sticky-freeze tbody tr:hover td:first-child,
+    .table-sticky-freeze tbody tr:hover th:first-child {
+      background-color: #f8f9fa;
+    }
+    .table-sticky-freeze tbody td.no-sticky-first:first-child {
+      position: static;
+      left: auto;
+      background-color: transparent;
+    }
     .table-report-single-line th,
     .table-report-single-line td {
       white-space: nowrap !important;
@@ -85,32 +115,6 @@
     .btn-close-white {
       filter: invert(1) grayscale(100%) brightness(200%);
     }
-        .table-sticky-freeze {
-      border-collapse: separate;
-      border-spacing: 0;
-    }
-    .table-sticky-freeze thead th {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      background-color: #f8f9fa;
-    }
-    .table-sticky-freeze thead th:first-child {
-      left: 0;
-      z-index: 4;
-    }
-    .table-sticky-freeze tbody td:first-child,
-    .table-sticky-freeze tbody th:first-child {
-      position: sticky;
-      left: 0;
-      z-index: 1;
-      background-color: #ffffff;
-    }
-    .table-sticky-freeze tbody tr:hover td:first-child,
-    .table-sticky-freeze tbody tr:hover th:first-child {
-      background-color: #f8f9fa;
-    }
-
   </style>
 </head>
 <body>
@@ -203,8 +207,8 @@
           </button>
         </div>
 
-        <div class="table-responsive">
-          <table class="table table-bordered align-middle mb-0">
+        <div class="table-responsive" style="max-height: 360px; overflow: auto;">
+          <table class="table table-bordered align-middle table-sticky-freeze mb-0">
             <thead>
               <tr>
                 <th>รายวิชาที่ลงทะเบียน (สถานะ active)</th>
@@ -261,9 +265,9 @@
           </div>
         </div>
 
-        <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
-          <table class="table table-sm table-hover align-middle mb-0">
-            <thead class="sticky-top bg-light">
+        <div class="table-responsive" style="max-height: 260px; overflow: auto;">
+          <table class="table table-sm table-hover align-middle table-sticky-freeze mb-0">
+            <thead>
               <tr>
                 <th>วันที่</th>
                 <th>รายวิชา</th>
@@ -398,8 +402,8 @@
                   </select>
                 </div>
               </div>
-              <div class="table-responsive">
-                <table class="table table-hover align-middle">
+              <div class="table-responsive" style="max-height: 460px; overflow: auto;">
+                <table class="table table-hover align-middle table-sticky-freeze">
                   <thead>
                     <tr>
                       <th>ชื่อรายวิชา</th>
@@ -434,8 +438,8 @@
                   <input type="text" id="flt-std-search" class="form-control" placeholder="ค้นหารหัสนักเรียน หรือ ชื่อ-นามสกุล..." oninput="renderStudents()">
                 </div>
               </div>
-              <div class="table-responsive">
-                <table class="table table-hover align-middle">
+              <div class="table-responsive" style="max-height: 480px; overflow: auto;">
+                <table class="table table-hover align-middle table-sticky-freeze">
                   <thead>
                     <tr>
                       <th>รหัสนักเรียน</th>
@@ -530,8 +534,8 @@
                   <input type="text" id="flt-asn-search" class="form-control" placeholder="ค้นหาหัวข้องาน..." oninput="renderAssignments()">
                 </div>
               </div>
-              <div class="table-responsive">
-                <table class="table table-hover align-middle">
+              <div class="table-responsive" style="max-height: 480px; overflow: auto;">
+                <table class="table table-hover align-middle table-sticky-freeze">
                   <thead>
                     <tr>
                       <th>หัวข้องาน</th>
@@ -578,8 +582,8 @@
                   <input type="text" id="flt-grade-search" class="form-control" placeholder="ค้นหาชื่อ หรือ รหัสนักเรียน..." oninput="renderGradingTable()">
                 </div>
               </div>
-              <div class="table-responsive">
-                <table id="tbl-grading-main" class="table table-bordered table-hover align-middle">
+              <div class="table-responsive" style="max-height: 520px; overflow: auto;">
+                <table id="tbl-grading-main" class="table table-bordered table-hover align-middle table-sticky-freeze">
                   <thead id="tbl-grading-header"></thead>
                   <tbody id="tbl-grading-body"></tbody>
                 </table>
@@ -620,9 +624,9 @@
                 </div>
               </div>
 
-              <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
-                <table class="table table-hover align-middle mb-0">
-                  <thead class="sticky-top bg-light">
+              <div class="table-responsive" style="max-height: 420px; overflow: auto;">
+                <table class="table table-hover align-middle table-sticky-freeze mb-0">
+                  <thead>
                     <tr>
                       <th style="width: 110px;">รหัสนักเรียน</th>
                       <th>ชื่อ-นามสกุล</th>
@@ -644,8 +648,8 @@
                   <i class="bi bi-file-earmark-excel me-1"></i> ส่งออกสรุปเวลาเรียน
                 </button>
               </div>
-              <div class="table-responsive">
-                <table id="tbl-teacher-att-summary-main" class="table table-bordered table-hover align-middle mb-0">
+              <div class="table-responsive" style="max-height: 440px; overflow: auto;">
+                <table id="tbl-teacher-att-summary-main" class="table table-bordered table-hover align-middle table-sticky-freeze mb-0">
                   <thead>
                     <tr>
                       <th class="text-center">รหัส</th>
@@ -690,7 +694,7 @@
                   <input type="text" id="flt-rpt-search" class="form-control" placeholder="ค้นหาชื่อ หรือ รหัสนักเรียน..." oninput="renderReports()">
                 </div>
               </div>
-              <div id="container-reports-table" class="table-responsive"></div>
+              <div id="container-reports-table" class="table-responsive" style="max-height: 520px; overflow: auto;"></div>
             </div>
           </div>
 
@@ -1585,7 +1589,7 @@
       );
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">ไม่พบรายวิชาในภาคเรียน ${escapeHtml(term)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4 no-sticky-first">ไม่พบรายวิชาในภาคเรียน ${escapeHtml(term)}</td></tr>`;
         return;
       }
 
@@ -1704,7 +1708,7 @@
       );
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">ไม่พบข้อมูลนักเรียนในภาคเรียน ${escapeHtml(term)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4 no-sticky-first">ไม่พบข้อมูลนักเรียนในภาคเรียน ${escapeHtml(term)}</td></tr>`;
         return;
       }
 
@@ -1889,8 +1893,8 @@
       }
 
       container.innerHTML = `
-        <div class="table-responsive">
-          <table class="table table-hover align-middle">
+        <div class="table-responsive" style="max-height: 480px; overflow: auto;">
+          <table class="table table-hover align-middle table-sticky-freeze">
             <thead>
               <tr>
                 <th>ชื่อ-นามสกุล</th>
@@ -2096,8 +2100,8 @@
       }
 
       container.innerHTML = `
-        <div class="table-responsive">
-          <table class="table table-hover align-middle">
+        <div class="table-responsive" style="max-height: 480px; overflow: auto;">
+          <table class="table table-hover align-middle table-sticky-freeze">
             <thead>
               <tr>
                 <th>หัวข้อใบความรู้</th>
@@ -2228,7 +2232,7 @@
       );
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">ไม่พบภาระงานในภาคเรียน ${escapeHtml(term)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4 no-sticky-first">ไม่พบภาระงานในภาคเรียน ${escapeHtml(term)}</td></tr>`;
         return;
       }
 
@@ -2394,7 +2398,7 @@
 
       if (!sbjFilter) {
         thead.innerHTML = '';
-        tbody.innerHTML = `<tr><td class="text-center text-muted py-4">กรุณาเลือกรายวิชาในภาคเรียน ${escapeHtml(term)} เพื่อแสดงตารางตรวจงาน</td></tr>`;
+        tbody.innerHTML = `<tr><td class="text-center text-muted py-4 no-sticky-first">กรุณาเลือกรายวิชาในภาคเรียน ${escapeHtml(term)} เพื่อแสดงตารางตรวจงาน</td></tr>`;
         return;
       }
 
@@ -2436,7 +2440,7 @@
       `;
 
       if (studentsList.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${3 + termAssignments.length}" class="text-center text-muted py-4">ไม่พบรายชื่อนักเรียนที่ตรงกับเงื่อนไข</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${3 + termAssignments.length}" class="text-center text-muted py-4 no-sticky-first">ไม่พบรายชื่อนักเรียนที่ตรงกับเงื่อนไข</td></tr>`;
         return;
       }
 
@@ -2607,8 +2611,8 @@
 
       if (sumSubjLbl) sumSubjLbl.textContent = sbj ? `${sbj} (ภาคเรียน ${term})` : `ภาคเรียน ${term}`;
       if (!cls || !sbj) {
-        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">กรุณาเลือกระดับชั้น/ห้อง และรายวิชา</td></tr>';
-        if (sumBody) sumBody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3">กรุณาเลือกระดับชั้นและรายวิชา</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4 no-sticky-first">กรุณาเลือกระดับชั้น/ห้อง และรายวิชา</td></tr>';
+        if (sumBody) sumBody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3 no-sticky-first">กรุณาเลือกระดับชั้นและรายวิชา</td></tr>';
         return;
       }
 
@@ -2659,7 +2663,7 @@
         renderAttRows(allAtt);
       } catch (err) {
         if (!Array.isArray(cachedRows)) {
-          tbody.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-3">โหลดข้อมูลเช็กชื่อไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-3 no-sticky-first">โหลดข้อมูลเช็กชื่อไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
         }
       }
     }
@@ -2752,7 +2756,7 @@
       currentAttendanceSummaryMap = {};
 
       if (classStudents.length === 0) {
-        sumBody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3">ไม่มีรายชื่อนักเรียน</td></tr>';
+        sumBody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3 no-sticky-first">ไม่มีรายชื่อนักเรียน</td></tr>';
         return;
       }
 
@@ -2950,7 +2954,7 @@
       );
 
       container.innerHTML = `
-        <table id="tbl-reports-export" class="table table-bordered table-hover align-middle table-report-single-line mb-0">
+        <table id="tbl-reports-export" class="table table-bordered table-hover align-middle table-report-single-line table-sticky-freeze mb-0">
           <thead>
             <tr>
               <th style="width: 90px;">รหัส</th>
@@ -3124,7 +3128,7 @@
 
       const sumTbody = document.getElementById('tbl-student-score-summary');
       if (enrolledActiveSubjects.length === 0) {
-        sumTbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">ไม่พบรายวิชาที่เปิดสอน (active) และลงทะเบียนเรียนในภาคเรียน ${escapeHtml(term)}</td></tr>`;
+        sumTbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3 no-sticky-first">ไม่พบรายวิชาที่เปิดสอน (active) และลงทะเบียนเรียนในภาคเรียน ${escapeHtml(term)}</td></tr>`;
       } else {
         sumTbody.innerHTML = enrolledActiveSubjects.map(sbj => {
           const tasks = (globalAssignments || []).filter(a =>
@@ -3382,7 +3386,7 @@
 
       const tbody = document.getElementById('tbl-student-attendance-history');
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">ยังไม่มีประวัติการเช็กชื่อ</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3 no-sticky-first">ยังไม่มีประวัติการเช็กชื่อ</td></tr>';
       } else {
         tbody.innerHTML = rows.map(r => {
           const stBadge = r.status === 'มา' ? 'bg-success'
