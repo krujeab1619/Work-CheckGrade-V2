@@ -796,6 +796,7 @@
     </div>
     </div>
   </div>
+
   <!-- ==================== MODALS ==================== -->
 
   <!-- Modal 1: Subject -->
@@ -1426,6 +1427,26 @@
       return '';
     }
 
+    function formatCanvaCleanViewUrl(urlStr) {
+      const match = String(urlStr || '').match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/i);
+      if (match && match[1]) {
+        return `https://www.canva.com/design/${match[1]}/view`;
+      }
+      return String(urlStr || '').trim();
+    }
+
+    function copyCanvaPermissionGuide(btnEl) {
+      const msg = 'ลิงก์ Canva ติดสิทธิ์เข้าถึง ครูเปิดดูไม่ได้ครับ ให้เข้า Canva กดปุ่ม Share -> เปลี่ยนสิทธิ์เป็น "Anyone with the link" (ทุกคนที่มีลิงก์) แบบ "Can view" (ดูได้) หรือสร้าง Public view link แล้วส่งใหม่อีกครั้งครับ';
+      navigator.clipboard.writeText(msg).then(() => {
+        if (!btnEl) return;
+        const oldHtml = btnEl.innerHTML;
+        btnEl.innerHTML = '<i class="bi bi-check2 me-1"></i> คัดลอกข้อความแจ้งแล้ว';
+        setTimeout(() => { btnEl.innerHTML = oldHtml; }, 1800);
+      }).catch(() => {
+        prompt('คัดลอกข้อความนี้ส่งให้นักเรียน:', msg);
+      });
+    }
+
     function resolveEmbedUrl(rawUrl) {
       const urlStr = String(rawUrl || '').trim();
       if (!urlStr) return { embedUrl: '', kind: 'none', originalUrl: '', needsAsyncResolve: false };
@@ -1512,6 +1533,18 @@
       const safeFrameId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
       const asyncAttr = info.needsAsyncResolve ? `data-resolve-short-url="${escapeHtml(info.originalUrl)}"` : '';
       const iframeSrcAttr = info.embedUrl ? `src="${escapeHtml(info.embedUrl)}"` : '';
+      const openHref = info.kind === 'canva' && !info.needsAsyncResolve
+        ? formatCanvaCleanViewUrl(info.originalUrl)
+        : info.originalUrl;
+
+      const canvaHintHtml = info.kind === 'canva'
+        ? `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top small text-muted">
+             <span>หากขึ้น <strong>You don't have permission</strong> แสดงว่านักเรียนยังไม่เปิดสิทธิ์สาธารณะ</span>
+             <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-bold" onclick="copyCanvaPermissionGuide(this)">
+               <i class="bi bi-clipboard me-1"></i> คัดลอกข้อความแจ้งแก้สิทธิ์
+             </button>
+           </div>`
+        : '';
 
       return `
         <div class="border rounded bg-white p-2 ${itemIndex < totalItems - 1 ? 'mb-3' : ''}">
@@ -1525,7 +1558,7 @@
                 onclick="toggleInlineFrameCollapse('${escapeHtml(safeFrameId)}', this)">
                 <i class="bi bi-arrows-collapse me-1"></i> ซ่อน/แสดงกรอบ
               </button>
-              <a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer"
+              <a id="${escapeHtml(safeFrameId)}_open_btn" href="${escapeHtml(openHref)}" target="_blank" rel="noopener noreferrer"
                 class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-box-arrow-up-right me-1"></i> เปิดลิงก์ต้นทาง
               </a>
@@ -1546,6 +1579,7 @@
               loading="lazy">
             </iframe>
           </div>
+          ${canvaHintHtml}
         </div>
       `;
     }
@@ -1566,11 +1600,15 @@
         const shortUrl = frame.getAttribute('data-resolve-short-url');
         frame.removeAttribute('data-resolve-short-url');
         const loadingEl = document.getElementById(`${frame.id}_loading`);
+        const openBtnEl = document.getElementById(`${frame.id}_open_btn`);
         try {
           const res = await runServer('resolveFinalUrl', [shortUrl]);
           const finalUrl = (res && res.finalUrl) ? res.finalUrl : shortUrl;
           const canvaEmbed = formatCanvaEmbedUrl(finalUrl);
           frame.src = canvaEmbed || finalUrl;
+          if (openBtnEl && canvaEmbed) {
+            openBtnEl.href = formatCanvaCleanViewUrl(finalUrl);
+          }
         } catch (err) {
           frame.src = shortUrl;
         } finally {
@@ -2620,7 +2658,6 @@
       }
     }
   </script>
-
   <script>
     // =========================================================================
     // PART B: TABS 6–8, EXCEL EXPORT, ORIENTATION SYNC & STUDENT PORTAL
@@ -3500,7 +3537,9 @@
 
       container.innerHTML = tasks.map(asn => {
         const sub = (globalSubmissions || []).find(s => normalizeCode(s.studentCode) === stdCode && String(s.assignmentId) === String(asn.id));
-        const inputId = `sub_link_${escapeHtml(asn.id)}`;
+        const safeAsnId = String(asn.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const inputId = `sub_link_${safeAsnId}`;
+        const previewBoxId = `sub_draft_preview_${safeAsnId}`;
         const existingLink = sub ? (sub.link || '') : '';
         const statusText = sub ? (sub.status || 'ส่งแล้ว') : 'ยังไม่ส่ง';
         const badgeClass = statusText === 'ตรวจแล้ว'
@@ -3511,7 +3550,7 @@
           : `<span class="badge bg-light text-dark border ms-2">คะแนนเต็ม ${Number(asn.score || 0)}</span>`;
 
         const previewBlock = existingLink
-          ? `<div class="mt-3">${buildInlineSubmissionViewerHtml(existingLink, `std_sub_${stdCode}_${asn.id}`, 360)}</div>`
+          ? buildInlineSubmissionViewerHtml(existingLink, `std_sub_${stdCode}_${safeAsnId}`, 360)
           : '';
 
         return `
@@ -3529,19 +3568,46 @@
               </div>
             </div>
             ${(sub && sub.comment) ? `<div class="alert alert-warning py-2 px-3 small mb-2"><strong>ข้อเสนอแนะจากครู:</strong> ${escapeHtml(sub.comment)}</div>` : ''}
-            <div class="input-group input-group-sm mt-2">
+            <div class="input-group mt-2">
               <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
-              <input type="text" id="${inputId}" class="form-control" value="${escapeHtml(existingLink)}" placeholder="วางลิงก์ผลงาน (Google Drive, Canva, Doc ฯลฯ ถ้ามีหลายลิงก์คั่นด้วย ,)...">
-              <button class="btn btn-primary fw-bold px-3" onclick="submitStudentAssignment('${escapeHtml(asn.id)}', '${inputId}')">
+              <input type="text" id="${escapeHtml(inputId)}" class="form-control" value="${escapeHtml(existingLink)}"
+                placeholder="วางลิงก์ผลงาน (Canva, Google Drive ฯลฯ)..."
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); previewStudentDraftLink('${escapeHtml(inputId)}', '${escapeHtml(previewBoxId)}', 'draft_${escapeHtml(stdCode)}_${escapeHtml(safeAsnId)}'); }">
+              <button type="button" class="btn btn-outline-info text-dark fw-bold"
+                onclick="previewStudentDraftLink('${escapeHtml(inputId)}', '${escapeHtml(previewBoxId)}', 'draft_${escapeHtml(stdCode)}_${escapeHtml(safeAsnId)}')">
+                <i class="bi bi-eye me-1"></i> ตรวจลิงก์
+              </button>
+              <button type="button" class="btn btn-primary fw-bold px-3"
+                onclick="submitStudentAssignment('${escapeHtml(asn.id)}', '${escapeHtml(inputId)}')">
                 <i class="bi bi-send me-1"></i> ส่งงาน
               </button>
             </div>
-            ${previewBlock}
+            <div class="form-text text-danger fw-semibold mt-1" style="font-size: 0.9rem;">
+              <i class="bi bi-exclamation-circle me-1"></i> ก่อนกดส่งงาน ให้ลองดูในกรอบด้านล่างว่าขึ้นภาพงานของตนเองไหม ถ้าขึ้นว่าไม่มีสิทธิ์หรือหน้าว่าง แปลว่ายังไม่ได้เปิดสิทธิ์แชร์
+            </div>
+            <div id="${escapeHtml(previewBoxId)}" class="mt-3">${previewBlock}</div>
           </div>
         `;
       }).join('');
 
       hydrateAsyncCanvaLinks(container);
+    }
+
+    function previewStudentDraftLink(inputId, previewBoxId, framePrefix) {
+      const inputEl = document.getElementById(inputId);
+      const boxEl = document.getElementById(previewBoxId);
+      if (!inputEl || !boxEl) return;
+
+      const rawLink = inputEl.value.trim();
+      if (!rawLink) {
+        alert('กรุณาวางลิงก์ผลงานก่อนกดตรวจลิงก์ครับ');
+        inputEl.focus();
+        return;
+      }
+
+      boxEl.innerHTML = buildInlineSubmissionViewerHtml(rawLink, framePrefix, 360);
+      hydrateAsyncCanvaLinks(boxEl);
+      boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     async function submitStudentAssignment(assignmentId, inputId) {
