@@ -813,7 +813,7 @@
           <input type="hidden" id="sbj-old-term">
           <div class="mb-3">
             <label class="form-label fw-bold">ชื่อรายวิชา</label>
-            <input type="text" id="sbj-name" class="form-control" placeholder="เช่น ฟิสิกส์ 4, หุ่นยนต์และเครื่องกลไฟฟ้า">
+            <input type="text" id="sbj-name" class="form-control" placeholder="เช่น ฟิสิกส์ 6 (ว33206), หุ่นยนต์และเครื่องกลไฟฟ้า (ว32210)">
           </div>
           <div class="row g-2 mb-3">
             <div class="col-md-6">
@@ -888,7 +888,7 @@
                 </div>
                 <div class="col-md-4">
                   <label class="form-label fw-bold">ระดับชั้น / ห้อง</label>
-                  <input type="text" id="std-class" class="form-control" placeholder="เช่น ม.4/1">
+                  <input type="text" id="std-class" class="form-control" placeholder="เช่น ม.6/1">
                 </div>
                 <div class="col-md-4">
                   <label class="form-label fw-bold">กลุ่มเรียน (ถ้ามี)</label>
@@ -899,7 +899,7 @@
             <div class="tab-pane fade" id="pane-import-text">
               <div class="mb-3">
                 <label class="form-label fw-bold">ระดับชั้น / ห้อง ที่ต้องการนำเข้า</label>
-                <input type="text" id="batch-std-class" class="form-control" placeholder="เช่น ม.4/1">
+                <input type="text" id="batch-std-class" class="form-control" placeholder="เช่น ม.6/1">
               </div>
               <div class="mb-2">
                 <label class="form-label fw-bold">วางรายชื่อ (เว้นวรรคระหว่างรหัสกับชื่อ-สกุล)</label>
@@ -1044,7 +1044,7 @@
           <input type="hidden" id="asn-id">
           <div class="mb-3">
             <label class="form-label fw-bold">หัวข้องาน</label>
-            <input type="text" id="asn-title" class="form-control" placeholder="เช่น ใบงานที่ 1 กฎการเคลื่อนที่ของนิวตัน">
+            <input type="text" id="asn-title" class="form-control" placeholder="เช่น แบบเสนอหัวข้อโครงงานวิศวกรรม">
           </div>
           <div class="row g-2 mb-3">
             <div class="col-md-6">
@@ -1098,7 +1098,7 @@
 
   <!-- Modal 6: Grading -->
   <div class="modal fade" id="modalGrading" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header modal-header-custom">
           <h5 class="modal-title fw-bold"><i class="bi bi-check2-square me-2"></i>ตรวจงานและให้คะแนน</h5>
@@ -1171,7 +1171,7 @@
 
   <script>
     // =========================================================================
-    // PART A: CONFIGURATION, CACHE, TERM & TABS 1–5
+    // PART A: CONFIGURATION, CACHE, TERM, VERTICAL VIEWER & TABS 1–5
     // =========================================================================
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxTHbfPS3kgnzBNH2HooKIug4luu4W2gQ2W-FaogaTgvWY5pVRx_GJAJhN0f4QjOWD5cQ/exec';
     const CACHE_STORAGE_KEY = 'work_check_grade_cache_v1';
@@ -1530,7 +1530,7 @@
       if (!info.originalUrl) return '';
 
       const kindMap = {
-        'drive-folder': 'Google Drive Folder',
+        'drive-folder': 'Google Drive Folder (เรียงแนวตั้ง)',
         'drive': 'Google Drive Preview',
         'canva': 'Canva Embed',
         'link': 'เว็บฝังในหน้า'
@@ -1539,10 +1539,15 @@
       const itemBadge = totalItems > 1 ? `<span class="badge bg-dark me-1">ลิงก์ที่ ${itemIndex + 1}/${totalItems}</span>` : '';
       const safeFrameId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
       const asyncAttr = info.needsAsyncResolve ? `data-resolve-short-url="${escapeHtml(info.originalUrl)}"` : '';
+      const folderAttr = info.kind === 'drive-folder' ? `data-drive-folder-url="${escapeHtml(info.originalUrl)}"` : '';
       const iframeSrcAttr = info.embedUrl ? `src="${escapeHtml(info.embedUrl)}"` : '';
       const openHref = info.kind === 'canva' && !info.needsAsyncResolve
         ? formatCanvaCleanViewUrl(info.originalUrl)
         : info.originalUrl;
+
+      const targetHeight = info.kind === 'drive-folder'
+        ? Math.max(Number(heightPx) || 760, 760)
+        : Math.max(Number(heightPx) || 680, 680);
 
       const canvaHintHtml = info.kind === 'canva'
         ? `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top small text-muted">
@@ -1554,7 +1559,7 @@
         : '';
 
       return `
-        <div class="border rounded bg-white p-2 ${itemIndex < totalItems - 1 ? 'mb-3' : ''}">
+        <div class="border rounded bg-white p-2 p-md-3 ${itemIndex < totalItems - 1 ? 'mb-4' : ''}">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <div>
               ${itemBadge}
@@ -1574,13 +1579,15 @@
           <div class="small text-break text-muted bg-light rounded px-2 py-1 mb-2 border">
             ลิงก์ที่ส่ง: <span class="text-dark">${escapeHtml(info.originalUrl)}</span>
           </div>
-          <div id="${escapeHtml(safeFrameId)}_wrap" style="width: 100%; height: ${Number(heightPx) || 420}px; border-radius: 8px; overflow: hidden; border: 1px solid #dee2e6; position: relative;">
-            ${info.needsAsyncResolve ? `<div id="${escapeHtml(safeFrameId)}_loading" class="d-flex align-items-center justify-content-center h-100 text-muted bg-light"><span class="spinner-border spinner-border-sm me-2"></span> กำลังแปลงลิงก์ Canva เพื่อแสดงในหน้า...</div>` : ''}
+          <div id="${escapeHtml(safeFrameId)}_wrap" style="width: 100%; min-height: ${targetHeight}px; border-radius: 8px; overflow: hidden; border: 1px solid #dee2e6; position: relative;">
+            <div id="${escapeHtml(safeFrameId)}_stack" class="w-100"></div>
+            ${info.needsAsyncResolve ? `<div id="${escapeHtml(safeFrameId)}_loading" class="d-flex align-items-center justify-content-center py-5 text-muted bg-light"><span class="spinner-border spinner-border-sm me-2"></span> กำลังแปลงลิงก์ Canva เพื่อแสดงในหน้า...</div>` : ''}
             <iframe
               id="${escapeHtml(safeFrameId)}"
               ${iframeSrcAttr}
               ${asyncAttr}
-              style="width: 100%; height: 100%; border: 0; ${info.needsAsyncResolve ? 'display:none;' : ''}"
+              ${folderAttr}
+              style="width: 100%; height: ${targetHeight}px; border: 0; ${info.needsAsyncResolve ? 'display:none;' : ''}"
               allow="fullscreen"
               allowfullscreen
               loading="lazy">
@@ -1591,13 +1598,13 @@
       `;
     }
 
-    function buildInlineSubmissionViewerHtml(rawUrl, frameIdPrefix = 'submission-inline-frame', heightPx = 420) {
+    function buildInlineSubmissionViewerHtml(rawUrl, frameIdPrefix = 'submission-inline-frame', heightPx = 760) {
       const urls = splitSubmissionUrls(rawUrl);
       if (urls.length === 0) {
         return '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>';
       }
       return urls.map((u, idx) =>
-        buildSingleEmbedCardHtml(u, `${frameIdPrefix}_${idx}`, heightPx, idx, urls.length)
+        `<div class="w-100">${buildSingleEmbedCardHtml(u, `${frameIdPrefix}_${idx}`, heightPx, idx, urls.length)}</div>`
       ).join('');
     }
 
@@ -1622,6 +1629,43 @@
           if (loadingEl) loadingEl.remove();
           frame.style.display = 'block';
         }
+      }
+
+      const folderFrames = rootEl.querySelectorAll('iframe[data-drive-folder-url]');
+      for (const fFrame of folderFrames) {
+        const folderUrl = fFrame.getAttribute('data-drive-folder-url');
+        fFrame.removeAttribute('data-drive-folder-url');
+        const stackEl = document.getElementById(`${fFrame.id}_stack`);
+        if (!stackEl || !folderUrl) continue;
+        try {
+          const res = await runServer('getDriveFolderFiles', [folderUrl]);
+          const files = (res && Array.isArray(res.files)) ? res.files : [];
+          if (files.length > 0) {
+            stackEl.innerHTML = files.map((file, idx) => {
+              const fid = escapeHtml(file.id || '');
+              const fname = escapeHtml(file.name || `ไฟล์ที่ ${idx + 1}`);
+              const mime = String(file.mimeType || '').toLowerCase();
+              if (mime.startsWith('image/')) {
+                const imgSrc = `https://drive.google.com/thumbnail?id=${fid}&sz=w1600`;
+                return `
+                  <div class="p-2 p-md-3 bg-light border-bottom text-center">
+                    <div class="small fw-bold text-secondary mb-2">${idx + 1}. ${fname}</div>
+                    <img src="${imgSrc}" alt="${fname}" class="img-fluid rounded border shadow-sm" style="width: 100%; max-width: 960px; height: auto; display: block; margin: 0 auto;">
+                  </div>
+                `;
+              }
+              return `
+                <div class="p-2 p-md-3 bg-light border-bottom">
+                  <div class="small fw-bold text-secondary mb-2">${idx + 1}. ${fname}</div>
+                  <iframe src="https://drive.google.com/file/d/${fid}/preview" style="width: 100%; height: 780px; border: 0; border-radius: 6px;" allowfullscreen></iframe>
+                </div>
+              `;
+            }).join('');
+            fFrame.style.display = 'none';
+            const wrapEl = document.getElementById(`${fFrame.id}_wrap`);
+            if (wrapEl) wrapEl.style.minHeight = 'auto';
+          }
+        } catch (err) {}
       }
     }
 
@@ -2680,205 +2724,86 @@
   </script>
   <script>
     // =========================================================================
-    // PART B: TABS 6–8, EXCEL EXPORT, GROUP HELPERS & STUDENT PORTAL
+    // PART B (HALF 1): GRADING, ATTENDANCE & REPORTS
     // =========================================================================
 
-    function handleViewportOrientationSync() {
-      document.documentElement.style.setProperty('--app-vh', `${window.innerHeight * 0.01}px`);
-      if (isTeacherLoggedIn) {
-        if (document.getElementById('flt-grade-subject')?.value) renderGradingTable();
-        if (document.getElementById('flt-rpt-subject')?.value) renderReports();
-      }
-    }
-    window.addEventListener('resize', handleViewportOrientationSync, { passive: true });
-    window.addEventListener('orientationchange', () => {
-      setTimeout(handleViewportOrientationSync, 150);
-    }, { passive: true });
-    handleViewportOrientationSync();
-
-    function sanitizeExcelFileNamePart(rawStr) {
-      return String(rawStr || '')
-        .replace(/\//g, '-')
-        .replace(/[\\:*?"<>|]/g, '_')
-        .replace(/\s+/g, '_')
-        .replace(/_+/g, '_')
-        .replace(/^[_-]+|[_-]+$/g, '')
-        .trim();
-    }
-
-    function buildExportFileName(prefix, subjectName, className, termStr) {
-      const termPart = sanitizeExcelFileNamePart(termStr || getCurrentTerm()) || 'ภาคเรียน';
-      const sbjPart = sanitizeExcelFileNamePart(subjectName) || 'ทุกรายวิชา';
-      const clsPart = sanitizeExcelFileNamePart(className);
-      const baseParts = [sbjPart];
-      if (clsPart) baseParts.push(clsPart);
-      baseParts.push(termPart);
-      if (prefix) baseParts.push(sanitizeExcelFileNamePart(prefix));
-      return baseParts.filter(Boolean).join('_');
-    }
-
-    // --- Group Work & Due Date Helpers (Shared by Teacher & Student) ---
-    function getStudentGroupNameForContext(student, subjectName, term) {
+    function getEnrolledStudentsForContext_(classGroup, subjectName, term) {
       const targetTerm = normalizeTerm(term || getCurrentTerm());
-      const stdName = String((student && student.name) || '').trim();
-      const stdClass = String((student && student.classGroup) || '').trim();
+      const cls = String(classGroup || '').trim();
+      const sbj = String(subjectName || '').trim();
 
-      const enrMatch = (globalEnrollments || []).find(e =>
+      const matchingEnrollments = globalEnrollments.filter(e =>
         normalizeTerm(e.term) === targetTerm &&
-        String(e.studentName || '').trim() === stdName &&
-        (!stdClass || String(e.classGroup || '').trim() === stdClass) &&
-        (!subjectName || String(e.subjectName || '').trim() === String(subjectName).trim()) &&
-        String(e.studentGroup || '').trim() !== ''
-      );
-      if (enrMatch) return String(enrMatch.studentGroup).trim();
-
-      return String((student && student.studentGroup) || '').trim();
-    }
-
-    function getGroupMembersForTask(submitterStudent, subjectName, classGroup, term) {
-      const targetTerm = normalizeTerm(term || getCurrentTerm());
-      const grpName = getStudentGroupNameForContext(submitterStudent, subjectName, targetTerm);
-      const submitterCode = normalizeCode(submitterStudent && submitterStudent.studentCode);
-
-      if (!grpName) {
-        return submitterStudent ? [submitterStudent] : [];
-      }
-
-      const enrolledNamesInGroup = new Set(
-        (globalEnrollments || [])
-          .filter(e =>
-            normalizeTerm(e.term) === targetTerm &&
-            String(e.subjectName || '').trim() === String(subjectName || '').trim() &&
-            String(e.studentGroup || '').trim() === grpName &&
-            (!classGroup || classGroup === 'ทุกชั้น' || String(e.classGroup || '').trim() === String(classGroup).trim())
-          )
-          .map(e => String(e.studentName || '').trim())
+        (!cls || String(e.classGroup || '').trim() === cls) &&
+        (!sbj || String(e.subjectName || '').trim() === sbj)
       );
 
-      const members = (globalStudents || []).filter(s => {
-        if (!isStudentInTerm(s, targetTerm)) return false;
-        const sName = String(s.name || '').trim();
-        const sClass = String(s.classGroup || '').trim();
-        const sGrp = String(s.studentGroup || '').trim();
-        const matchClass = !classGroup || classGroup === 'ทุกชั้น' || sClass === String(classGroup).trim();
-        if (!matchClass) return false;
-        if (enrolledNamesInGroup.size > 0) {
-          return enrolledNamesInGroup.has(sName);
+      const studentMap = new Map();
+      matchingEnrollments.forEach(enr => {
+        const cleanName = String(enr.studentName || '').trim();
+        const cleanClass = String(enr.classGroup || '').trim();
+        const stdObj = globalStudents.find(s =>
+          isStudentInTerm(s, targetTerm) &&
+          String(s.name || '').trim() === cleanName &&
+          (!cleanClass || String(s.classGroup || '').trim() === cleanClass)
+        ) || globalStudents.find(s =>
+          isStudentInTerm(s, targetTerm) &&
+          String(s.name || '').trim() === cleanName
+        );
+
+        const code = stdObj ? normalizeCode(stdObj.studentCode) : normalizeCode(enr.studentCode);
+        const key = code || `${cleanClass}__${cleanName}`;
+        if (!studentMap.has(key)) {
+          studentMap.set(key, {
+            id: stdObj ? stdObj.id : enr.id,
+            studentCode: code,
+            name: cleanName || (stdObj ? stdObj.name : ''),
+            classGroup: cleanClass || (stdObj ? stdObj.classGroup : cls),
+            studentGroup: String(enr.studentGroup || (stdObj ? stdObj.studentGroup : '') || '').trim(),
+            term: targetTerm
+          });
         }
-        return sGrp === grpName;
       });
 
-      if (submitterStudent && !members.some(m => normalizeCode(m.studentCode) === submitterCode)) {
-        members.push(submitterStudent);
-      }
-      return members;
-    }
-
-    function getGroupSubmissionInfo(asn, currentStudent, term) {
-      const result = {
-        isGroupTask: !!(asn && asn.workType === 'group'),
-        groupName: '',
-        members: [],
-        sharedSub: null,
-        submittedByStudent: null,
-        lockedForCurrentStudent: false
-      };
-      if (!result.isGroupTask || !currentStudent) return result;
-
-      const targetTerm = normalizeTerm(term || getCurrentTerm());
-      const grpName = getStudentGroupNameForContext(currentStudent, asn.subject, targetTerm);
-      result.groupName = grpName;
-      const members = getGroupMembersForTask(currentStudent, asn.subject, asn.classGroup, targetTerm);
-      result.members = members;
-
-      const myCode = normalizeCode(currentStudent.studentCode);
-      for (const m of members) {
-        const mCode = normalizeCode(m.studentCode);
-        const sub = (globalSubmissions || []).find(s =>
-          normalizeCode(s.studentCode) === mCode && String(s.assignmentId) === String(asn.id)
-        );
-        if (sub && (String(sub.link || '').trim() !== '' || sub.status === 'ส่งแล้ว' || sub.status === 'ตรวจแล้ว')) {
-          result.sharedSub = sub;
-          result.submittedByStudent = m;
-          if (mCode !== myCode && sub.status !== 'ส่งงานผิด') {
-            result.lockedForCurrentStudent = true;
-          }
-          break;
-        }
-      }
-      return result;
-    }
-
-    function applyGroupSubmissionPropagation(asn, submitterStudent, linkVal, term) {
-      const targetTerm = normalizeTerm(term || getCurrentTerm());
-      const members = getGroupMembersForTask(submitterStudent, asn.subject, asn.classGroup, targetTerm);
-      const nowStamp = 'กำลังส่ง';
-
-      members.forEach(member => {
-        const mCode = normalizeCode(member.studentCode);
-        if (!mCode) return;
-        const idx = globalSubmissions.findIndex(s =>
-          normalizeCode(s.studentCode) === mCode && String(s.assignmentId) === String(asn.id)
-        );
-        const prevRow = idx !== -1 ? globalSubmissions[idx] : null;
-        const nextRow = {
-          id: prevRow ? prevRow.id : ('SUB_' + Date.now() + '_' + mCode),
-          studentCode: mCode,
-          assignmentId: String(asn.id),
-          score: prevRow ? prevRow.score : '',
-          link: linkVal,
-          comment: prevRow ? prevRow.comment : '',
-          status: 'ส่งแล้ว',
-          submittedAt: nowStamp
-        };
-        if (idx !== -1) globalSubmissions[idx] = nextRow;
-        else globalSubmissions.push(nextRow);
-      });
-
-      return members;
-    }
-
-    function getLocalTodayIsoDate() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    }
-
-    function isAssignmentPastDue(dueDateStr) {
-      const d = String(dueDateStr || '').trim();
-      if (!d) return false;
-      const isoMatch = d.match(/^(\d{4}-\d{2}-\d{2})/);
-      if (isoMatch) {
-        return getLocalTodayIsoDate() > isoMatch[1];
-      }
-      const parsed = new Date(d);
-      if (isNaN(parsed.getTime())) return false;
-      const endOfDueDay = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 23, 59, 59, 999);
-      return Date.now() > endOfDueDay.getTime();
-    }
-
-    function getAssignmentDueBadgeHtml(asn, sub) {
-      const isSubmitted = !!(sub && (sub.link || sub.status === 'ส่งแล้ว' || sub.status === 'ตรวจแล้ว' || (sub.score !== '' && sub.score !== null && sub.score !== undefined)));
-      const pastDue = isAssignmentPastDue(asn && asn.date);
-      if (!pastDue) return '';
-      if (isSubmitted) {
-        return '<span class="badge bg-warning text-dark ms-1"><i class="bi bi-clock-history me-1"></i>เลยกำหนด (ส่งแล้ว)</span>';
-      }
-      return '<span class="badge bg-danger ms-1"><i class="bi bi-exclamation-octagon me-1"></i>เลยกำหนดส่งแล้ว</span>';
+      return Array.from(studentMap.values());
     }
 
     // --- Tab 6: Grading ---
-    function loadGradeSubjectsAndTable() {
-      populateClassFilterDropdowns();
-      populateSubjectFilterDropdowns();
-      renderGradingTable();
-    }
-
     async function loadAndRenderGradingTable() {
-      renderGradingTable();
       try {
         const data = await runServer('getStudentInitialData', []);
-        applyLoadedDataset(data, true);
+        applyLoadedDataset(data, false);
       } catch (err) {}
+      loadGradeSubjectsAndTable();
+    }
+
+    function loadGradeSubjectsAndTable() {
+      const cls = document.getElementById('flt-grade-class')?.value || '';
+      const sbjSelect = document.getElementById('flt-grade-subject');
+      const term = getCurrentTerm();
+      if (!sbjSelect) return;
+
+      const prevSbj = sbjSelect.value;
+      const termSubjects = getSubjectsForTerm(term).map(s => s.name);
+      const enrolledSubjects = globalEnrollments
+        .filter(e => normalizeTerm(e.term) === term && (!cls || String(e.classGroup || '').trim() === cls))
+        .map(e => String(e.subjectName || '').trim());
+
+      const sbjSet = new Set([...termSubjects, ...enrolledSubjects].filter(Boolean));
+      const sbjList = Array.from(sbjSet);
+
+      sbjSelect.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>';
+      sbjList.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        sbjSelect.appendChild(opt);
+      });
+
+      if (prevSbj && sbjList.includes(prevSbj)) {
+        sbjSelect.value = prevSbj;
+      }
+      renderGradingTable();
     }
 
     function renderGradingTable() {
@@ -2887,84 +2812,80 @@
       if (!thead || !tbody) return;
 
       const term = getCurrentTerm();
-      const clsFilter = document.getElementById('flt-grade-class')?.value || '';
-      const sbjFilter = document.getElementById('flt-grade-subject')?.value || '';
+      const cls = document.getElementById('flt-grade-class')?.value || '';
+      const sbj = document.getElementById('flt-grade-subject')?.value || '';
       const search = (document.getElementById('flt-grade-search')?.value || '').trim().toLowerCase();
 
-      if (!sbjFilter) {
+      if (!sbj) {
         thead.innerHTML = '';
-        tbody.innerHTML = `<tr><td class="text-center text-muted py-4 no-sticky-first">กรุณาเลือกรายวิชาในภาคเรียน ${escapeHtml(term)} เพื่อแสดงตารางตรวจงาน</td></tr>`;
+        tbody.innerHTML = `<tr><td class="text-center text-muted py-4 no-sticky-first">กรุณาเลือกวิชาเพื่อแสดงตารางตรวจงาน (ภาคเรียน ${escapeHtml(term)})</td></tr>`;
         return;
       }
 
-      const termAssignments = globalAssignments.filter(a =>
+      const assignments = globalAssignments.filter(a =>
         normalizeTerm(a.term) === term &&
-        String(a.subject || '').trim() === sbjFilter &&
-        (!clsFilter || String(a.classGroup || '').trim() === clsFilter || String(a.classGroup || '').trim() === 'ทุกชั้น')
+        String(a.subject || '').trim() === sbj &&
+        (!cls || String(a.classGroup || '').trim() === cls || String(a.classGroup || '').trim() === 'ทุกชั้น')
       );
 
-      const enrolledNamesInSubject = new Set(
-        globalEnrollments
-          .filter(e =>
-            normalizeTerm(e.term) === term &&
-            String(e.subjectName || '').trim() === sbjFilter &&
-            (!clsFilter || String(e.classGroup || '').trim() === clsFilter)
-          )
-          .map(e => String(e.studentName || '').trim())
-      );
+      let students = getEnrolledStudentsForContext_(cls, sbj, term);
+      if (search) {
+        students = students.filter(s =>
+          normalizeCode(s.studentCode).toLowerCase().includes(search) ||
+          String(s.name || '').toLowerCase().includes(search) ||
+          String(s.studentGroup || '').toLowerCase().includes(search)
+        );
+      }
 
-      const studentsList = globalStudents.filter(s =>
-        isStudentInTerm(s, term) &&
-        (!clsFilter || String(s.classGroup || '').trim() === clsFilter) &&
-        (enrolledNamesInSubject.size === 0 || enrolledNamesInSubject.has(String(s.name || '').trim())) &&
-        (!search || normalizeCode(s.studentCode).toLowerCase().includes(search) || String(s.name || '').toLowerCase().includes(search))
-      );
+      if (students.length === 0) {
+        thead.innerHTML = '';
+        tbody.innerHTML = `<tr><td class="text-center text-muted py-4 no-sticky-first">ไม่พบนักเรียนที่ลงทะเบียนวิชา ${escapeHtml(sbj)} ในภาคเรียน ${escapeHtml(term)}</td></tr>`;
+        return;
+      }
 
       thead.innerHTML = `
         <tr>
-          <th style="width: 90px;">รหัส</th>
-          <th>ชื่อ-นามสกุล</th>
-          <th>ห้อง</th>
-          ${termAssignments.map(a => `
-            <th class="text-center" style="min-width: 130px;">
-              <div>${escapeHtml(a.title)}</div>
-              <small class="text-muted fw-normal">${a.workType === 'group' ? '[กลุ่ม] ' : ''}เต็ม ${Number(a.score || 0)} คะแนน</small>
+          <th style="min-width: 90px;">รหัส</th>
+          <th style="min-width: 190px;">ชื่อ-นามสกุล</th>
+          <th class="text-center" style="min-width: 95px;">กลุ่ม</th>
+          ${assignments.map(a => `
+            <th class="text-center grade-btn-cell">
+              <div class="small fw-bold">${escapeHtml(a.title)}</div>
+              <span class="badge bg-light text-dark border">เต็ม ${Number(a.score || 0)}</span>
             </th>
           `).join('')}
         </tr>
       `;
 
-      if (studentsList.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${3 + termAssignments.length}" class="text-center text-muted py-4 no-sticky-first">ไม่พบรายชื่อนักเรียนที่ตรงกับเงื่อนไข</td></tr>`;
-        return;
-      }
+      tbody.innerHTML = students.map(s => {
+        const sCode = normalizeCode(s.studentCode);
+        const cellsHtml = assignments.map(a => {
+          const sub = globalSubmissions.find(item =>
+            normalizeCode(item.studentCode) === sCode &&
+            String(item.assignmentId || '').trim() === String(a.id || '').trim()
+          );
 
-      tbody.innerHTML = studentsList.map(std => {
-        const code = normalizeCode(std.studentCode);
-        const cells = termAssignments.map(asn => {
-          const ownSub = globalSubmissions.find(s => normalizeCode(s.studentCode) === code && String(s.assignmentId) === String(asn.id));
-          const grpInfo = getGroupSubmissionInfo(asn, std, term);
-          const sub = ownSub || grpInfo.sharedSub;
-
-          let label = 'รอส่ง';
+          let badgeHtml = '<span class="badge bg-secondary-subtle text-secondary">ยังไม่ส่ง</span>';
           let btnClass = 'btn-outline-secondary';
           if (sub) {
             if (sub.status === 'ส่งงานผิด') {
-              label = 'ส่งงานผิด';
-              btnClass = 'btn-danger';
-            } else if (sub.score !== '' && sub.score !== null && sub.score !== undefined && !isNaN(Number(sub.score))) {
-              label = `${Number(sub.score)} / ${Number(asn.score || 0)}`;
-              btnClass = 'btn-success';
-            } else if (sub.status === 'ส่งแล้ว' || sub.link) {
-              label = 'รอตรวจ';
-              btnClass = 'btn-warning text-dark';
+              badgeHtml = '<span class="badge bg-danger">ส่งงานผิด</span>';
+              btnClass = 'btn-outline-danger';
+            } else if (sub.status === 'ตรวจแล้ว' || (sub.score !== '' && sub.score !== null && sub.score !== undefined)) {
+              const sc = Number(sub.score);
+              badgeHtml = `<span class="badge bg-success">${isNaN(sc) ? escapeHtml(sub.score) : sc} / ${Number(a.score || 0)}</span>`;
+              btnClass = 'btn-outline-success';
+            } else if (sub.link || sub.status === 'ส่งแล้ว') {
+              badgeHtml = '<span class="badge bg-warning text-dark">รอตรวจ</span>';
+              btnClass = 'btn-outline-warning';
             }
           }
+
           return `
             <td class="text-center grade-btn-cell">
-              <button type="button" class="btn btn-sm ${btnClass} fw-bold w-100"
-                onclick="openGradeModal('${escapeHtml(code)}', '${escapeHtml(asn.id)}')">
-                ${escapeHtml(label)}
+              <button type="button" class="btn btn-sm ${btnClass} w-100"
+                onclick="openGradingModalByKeys('${escapeHtml(sCode)}', '${escapeHtml(a.id)}')">
+                ${badgeHtml}
               </button>
             </td>
           `;
@@ -2972,76 +2893,92 @@
 
         return `
           <tr>
-            <td class="fw-bold">${escapeHtml(code)}</td>
-            <td class="student-name-cell" title="${escapeHtml(std.name)}">${escapeHtml(std.name)}</td>
-            <td>${escapeHtml(std.classGroup)}</td>
-            ${cells}
+            <td class="fw-bold">${escapeHtml(sCode)}</td>
+            <td class="student-name-cell" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</td>
+            <td class="text-center"><span class="badge bg-light text-dark border">${escapeHtml(s.studentGroup || '-')}</span></td>
+            ${cellsHtml}
           </tr>
         `;
       }).join('');
     }
 
-    function openGradeModal(studentCode, assignmentId) {
-      const code = normalizeCode(studentCode);
-      const std = globalStudents.find(s => normalizeCode(s.studentCode) === code);
-      const asn = globalAssignments.find(a => String(a.id) === String(assignmentId));
-      if (!std || !asn) return;
+    function openGradingModalByKeys(studentCode, assignmentId) {
+      const sCode = normalizeCode(studentCode);
+      const asnId = String(assignmentId || '').trim();
+      const student = globalStudents.find(s => normalizeCode(s.studentCode) === sCode) || { studentCode: sCode, name: sCode, classGroup: '' };
+      const asn = globalAssignments.find(a => String(a.id || '').trim() === asnId);
+      if (!asn) return;
 
-      const term = getCurrentTerm();
-      const ownSub = globalSubmissions.find(s => normalizeCode(s.studentCode) === code && String(s.assignmentId) === String(assignmentId));
-      const grpInfo = getGroupSubmissionInfo(asn, std, term);
-      const sub = ownSub || grpInfo.sharedSub;
+      const sub = globalSubmissions.find(item =>
+        normalizeCode(item.studentCode) === sCode &&
+        String(item.assignmentId || '').trim() === asnId
+      );
 
-      activeGradeModalContext = { studentCode: code, assignmentId: String(assignmentId) };
+      activeGradeModalContext = {
+        studentCode: sCode,
+        studentName: student.name,
+        assignmentId: asnId,
+        assignmentTitle: asn.title,
+        subject: asn.subject,
+        maxScore: Number(asn.score || 0),
+        link: sub ? (sub.link || '') : ''
+      };
 
-      const groupLabel = grpInfo.isGroupTask && grpInfo.groupName ? ` | กลุ่ม: ${grpInfo.groupName}` : '';
-      document.getElementById('gradeStudentName').textContent = `นักเรียน: ${std.name} (${code}) - ${std.classGroup}${groupLabel}`;
-      document.getElementById('gradeSubjectTask').textContent = `วิชา: ${asn.subject} | งาน: ${asn.title}${asn.workType === 'group' ? ' (งานกลุ่ม)' : ''}`;
+      document.getElementById('gradeStudentName').textContent = `ผู้เรียน: ${student.name} (${sCode}) ${student.classGroup ? '[' + student.classGroup + ']' : ''}`;
+      document.getElementById('gradeSubjectTask').textContent = `วิชา: ${asn.subject} | ภาระงาน: ${asn.title}`;
       document.getElementById('gradeMaxScore').textContent = `คะแนนเต็ม: ${Number(asn.score || 0)} คะแนน`;
 
-      const subContentEl = document.getElementById('gradeSubmissionContent');
+      const contentEl = document.getElementById('gradeSubmissionContent');
       if (sub && sub.link) {
-        subContentEl.innerHTML = buildInlineSubmissionViewerHtml(sub.link, `grade_${code}_${assignmentId}`, 440);
-        hydrateAsyncCanvaLinks(subContentEl);
-      } else if (sub && sub.status) {
-        subContentEl.innerHTML = `<span class="badge bg-secondary">${escapeHtml(sub.status)}</span> <span class="text-muted small">(ไม่มีลิงก์แนบ)</span>`;
+        contentEl.innerHTML = buildInlineSubmissionViewerHtml(sub.link, `modal_grade_${sCode}_${asnId}`, 720);
+        hydrateAsyncCanvaLinks(contentEl);
       } else {
-        subContentEl.innerHTML = `<span class="text-muted">ยังไม่มีข้อมูลการส่งงาน</span>`;
+        contentEl.innerHTML = '<span class="text-danger fw-bold">ยังไม่มีการส่งลิงก์ผลงาน</span>';
       }
 
-      document.getElementById('inputGradeScore').value = (sub && sub.score !== '' && sub.score !== null && sub.score !== undefined) ? sub.score : '';
+      document.getElementById('inputGradeScore').value = (sub && sub.score !== '' && sub.score !== null && sub.score !== undefined && sub.status !== 'ส่งงานผิด') ? sub.score : '';
       document.getElementById('inputGradeComment').value = sub ? (sub.comment || '') : '';
+
       new bootstrap.Modal(document.getElementById('modalGrading')).show();
     }
 
     async function saveStudentGrade() {
       if (!activeGradeModalContext) return;
-      const { studentCode, assignmentId } = activeGradeModalContext;
-      const scoreVal = document.getElementById('inputGradeScore').value;
-      const commentVal = document.getElementById('inputGradeComment').value;
+      const scoreRaw = document.getElementById('inputGradeScore').value;
+      const comment = document.getElementById('inputGradeComment').value.trim();
+
+      if (scoreRaw === '' || isNaN(Number(scoreRaw))) {
+        alert('กรุณากรอกคะแนนเป็นตัวเลข');
+        return;
+      }
+
+      const scoreNum = Number(scoreRaw);
+      const { studentCode, assignmentId, link } = activeGradeModalContext;
       const prevSubs = [...globalSubmissions];
 
-      const numericScore = (scoreVal === '' || scoreVal === null || scoreVal === undefined) ? '' : Number(scoreVal);
-      const idx = globalSubmissions.findIndex(s => normalizeCode(s.studentCode) === normalizeCode(studentCode) && String(s.assignmentId) === String(assignmentId));
-      const updatedSub = {
+      const idx = globalSubmissions.findIndex(s =>
+        normalizeCode(s.studentCode) === normalizeCode(studentCode) &&
+        String(s.assignmentId || '').trim() === String(assignmentId || '').trim()
+      );
+      const updatedObj = {
         id: idx !== -1 ? globalSubmissions[idx].id : ('SUB_' + Date.now()),
         studentCode: normalizeCode(studentCode),
         assignmentId: String(assignmentId),
-        score: numericScore,
-        link: idx !== -1 ? globalSubmissions[idx].link : '',
-        comment: commentVal,
+        score: scoreNum,
+        link: idx !== -1 ? globalSubmissions[idx].link : link,
+        comment,
         status: 'ตรวจแล้ว',
-        submittedAt: idx !== -1 ? globalSubmissions[idx].submittedAt : ''
+        submittedAt: 'อัปเดตแล้ว'
       };
-      if (idx !== -1) globalSubmissions[idx] = updatedSub;
-      else globalSubmissions.push(updatedSub);
+      if (idx !== -1) globalSubmissions[idx] = updatedObj;
+      else globalSubmissions.push(updatedObj);
 
       bootstrap.Modal.getInstance(document.getElementById('modalGrading'))?.hide();
       saveDataCache();
       renderGradingTable();
 
       try {
-        await runServer('saveGradeData', [studentCode, assignmentId, scoreVal, commentVal, 'ตรวจแล้ว']);
+        await runServer('saveGradeData', [studentCode, assignmentId, scoreNum, comment, 'ตรวจแล้ว']);
       } catch (err) {
         globalSubmissions = prevSubs;
         saveDataCache();
@@ -3052,60 +2989,81 @@
 
     async function rejectStudentGrade() {
       if (!activeGradeModalContext) return;
-      const { studentCode, assignmentId } = activeGradeModalContext;
-      const commentVal = document.getElementById('inputGradeComment').value || 'กรุณาตรวจสอบและส่งงานใหม่อีกครั้ง';
+      if (!confirm('ยืนยันการตีกลับงานเป็นสถานะ "ส่งงานผิด" ใช่หรือไม่?')) return;
+
+      const comment = document.getElementById('inputGradeComment').value.trim() || 'ส่งงานไม่ถูกต้อง กรุณาตรวจสอบและส่งใหม่';
+      const { studentCode, assignmentId, link } = activeGradeModalContext;
       const prevSubs = [...globalSubmissions];
-      const term = getCurrentTerm();
 
-      const asn = globalAssignments.find(a => String(a.id) === String(assignmentId));
-      const std = globalStudents.find(s => normalizeCode(s.studentCode) === normalizeCode(studentCode));
-      let targetCodes = [normalizeCode(studentCode)];
-
-      if (asn && asn.workType === 'group' && std) {
-        const members = getGroupMembersForTask(std, asn.subject, asn.classGroup, term);
-        const memberCodes = members.map(m => normalizeCode(m.studentCode)).filter(Boolean);
-        if (memberCodes.length > 1) {
-          targetCodes = memberCodes;
-        }
-      }
-
-      targetCodes.forEach(tCode => {
-        const idx = globalSubmissions.findIndex(s => normalizeCode(s.studentCode) === tCode && String(s.assignmentId) === String(assignmentId));
-        const updatedSub = {
-          id: idx !== -1 ? globalSubmissions[idx].id : ('SUB_' + Date.now() + '_' + tCode),
-          studentCode: tCode,
-          assignmentId: String(assignmentId),
-          score: '',
-          link: idx !== -1 ? globalSubmissions[idx].link : '',
-          comment: commentVal,
-          status: 'ส่งงานผิด',
-          submittedAt: idx !== -1 ? globalSubmissions[idx].submittedAt : ''
-        };
-        if (idx !== -1) globalSubmissions[idx] = updatedSub;
-        else globalSubmissions.push(updatedSub);
-      });
+      const idx = globalSubmissions.findIndex(s =>
+        normalizeCode(s.studentCode) === normalizeCode(studentCode) &&
+        String(s.assignmentId || '').trim() === String(assignmentId || '').trim()
+      );
+      const rejectedObj = {
+        id: idx !== -1 ? globalSubmissions[idx].id : ('SUB_' + Date.now()),
+        studentCode: normalizeCode(studentCode),
+        assignmentId: String(assignmentId),
+        score: '',
+        link: idx !== -1 ? globalSubmissions[idx].link : link,
+        comment,
+        status: 'ส่งงานผิด',
+        submittedAt: 'อัปเดตแล้ว'
+      };
+      if (idx !== -1) globalSubmissions[idx] = rejectedObj;
+      else globalSubmissions.push(rejectedObj);
 
       bootstrap.Modal.getInstance(document.getElementById('modalGrading'))?.hide();
       saveDataCache();
       renderGradingTable();
 
       try {
-        for (const tCode of targetCodes) {
-          await runServer('saveGradeData', [tCode, assignmentId, '', commentVal, 'ส่งงานผิด']);
-        }
+        await runServer('saveGradeData', [studentCode, assignmentId, '', comment, 'ส่งงานผิด']);
       } catch (err) {
         globalSubmissions = prevSubs;
         saveDataCache();
         renderGradingTable();
-        alert('บันทึกสถานะไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกสถานะส่งงานผิดไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
       }
     }
 
     function exportGradingToExcel() {
-      const sbj = document.getElementById('flt-grade-subject')?.value || '';
+      const term = getCurrentTerm();
       const cls = document.getElementById('flt-grade-class')?.value || '';
-      const fileName = buildExportFileName('ตรวจงาน', sbj, cls, getCurrentTerm());
-      exportHtmlTableToExcel(document.getElementById('tbl-grading-main'), fileName);
+      const sbj = document.getElementById('flt-grade-subject')?.value || '';
+      if (!sbj) { alert('กรุณาเลือกวิชาก่อนส่งออกตารางตรวจงาน'); return; }
+
+      const assignments = globalAssignments.filter(a =>
+        normalizeTerm(a.term) === term &&
+        String(a.subject || '').trim() === sbj &&
+        (!cls || String(a.classGroup || '').trim() === cls || String(a.classGroup || '').trim() === 'ทุกชั้น')
+      );
+      const students = getEnrolledStudentsForContext_(cls, sbj, term);
+
+      let html = '<table border="1"><thead><tr><th>รหัสนักเรียน</th><th>ชื่อ-นามสกุล</th><th>กลุ่ม</th>';
+      assignments.forEach(a => { html += `<th>${escapeHtml(a.title)} (เต็ม ${Number(a.score || 0)})</th>`; });
+      html += '</tr></thead><tbody>';
+
+      students.forEach(s => {
+        const sCode = normalizeCode(s.studentCode);
+        html += `<tr><td>'${escapeHtml(sCode)}</td><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.studentGroup || '-')}</td>`;
+        assignments.forEach(a => {
+          const sub = globalSubmissions.find(item =>
+            normalizeCode(item.studentCode) === sCode &&
+            String(item.assignmentId || '').trim() === String(a.id || '').trim()
+          );
+          let val = 'ยังไม่ส่ง';
+          if (sub) {
+            if (sub.status === 'ส่งงานผิด') val = 'ส่งงานผิด';
+            else if (sub.score !== '' && sub.score !== null && sub.score !== undefined) val = sub.score;
+            else val = 'รอตรวจ';
+          }
+          html += `<td>${escapeHtml(String(val))}</td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+
+      downloadExcelHtml(html, `ตรวจงาน_${sbj}_${cls || 'ทุกห้อง'}_ภาค${term.replace('/', '-')}.xls`);
     }
 
     // --- Tab 7: Attendance ---
@@ -3115,123 +3073,117 @@
       loadAttendanceList();
     }
 
-    function getAttendanceCacheKey(cls, sbj, term) {
-      return `att_cache_${term}_${cls}_${sbj}`;
-    }
-
     async function loadAttendanceList() {
       const tbody = document.getElementById('tbl-attendance-body');
-      const sumBody = document.getElementById('tbl-teacher-att-summary-body');
-      const sumSubjLbl = document.getElementById('lbl-att-summary-subject');
       if (!tbody) return;
 
       const term = getCurrentTerm();
       const cls = document.getElementById('att-class')?.value || '';
       const sbj = document.getElementById('att-subject')?.value || '';
-      const dateVal = document.getElementById('att-date')?.value || '';
+      const dateStr = document.getElementById('att-date')?.value || '';
 
-      if (sumSubjLbl) sumSubjLbl.textContent = sbj ? `${sbj} (ภาคเรียน ${term})` : `ภาคเรียน ${term}`;
-      if (!cls || !sbj) {
-        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4 no-sticky-first">กรุณาเลือกระดับชั้น/ห้อง และรายวิชา</td></tr>';
-        if (sumBody) sumBody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3 no-sticky-first">กรุณาเลือกระดับชั้นและรายวิชา</td></tr>';
+      const lblSbj = document.getElementById('lbl-att-summary-subject');
+      if (lblSbj) lblSbj.textContent = sbj ? `${sbj} (ภาคเรียน ${term})` : '-';
+
+      const students = getEnrolledStudentsForContext_(cls, sbj, term);
+      if (!cls || !sbj || students.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4 no-sticky-first">กรุณาเลือกระดับชั้น รายวิชา และวันที่ (ภาคเรียน ${escapeHtml(term)})</td></tr>`;
+        renderAttendanceSummaryTable([], students);
         return;
       }
 
-      const enrolledNames = new Set(
-        globalEnrollments
-          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
-          .map(e => String(e.studentName || '').trim())
-      );
-      const classStudents = globalStudents.filter(s => {
-        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
-        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
-      });
+      tbody.innerHTML = '<tr><td colspan="3" class="text-center py-3 no-sticky-first"><span class="spinner-border spinner-border-sm me-2"></span> กำลังโหลดข้อมูลการเช็กชื่อ...</td></tr>';
 
-      const cacheKey = getAttendanceCacheKey(cls, sbj, term);
-      let cachedRows = null;
       try {
-        const raw = localStorage.getItem(cacheKey);
-        if (raw) cachedRows = JSON.parse(raw);
-      } catch (e) {}
+        const res = await runServer('getAttendanceData', [cls, sbj, '', term]);
+        const allSubjectRows = (res && Array.isArray(res.data)) ? res.data : [];
+        currentAttendanceRows = allSubjectRows;
 
-      const renderAttRows = (allAtt) => {
-        const dayStatusMap = {};
-        allAtt.forEach(r => { if (r.date === dateVal) dayStatusMap[normalizeCode(r.studentCode)] = r.status; });
+        const dateMap = {};
+        allSubjectRows.forEach(r => {
+          if (r.date === dateStr) {
+            dateMap[normalizeCode(r.studentCode)] = r.status;
+          }
+        });
 
-        tbody.innerHTML = classStudents.map(std => {
-          const code = normalizeCode(std.studentCode);
-          const st = dayStatusMap[code] || 'มา';
-          const radios = ['มา', 'สาย', 'ลา', 'ขาด'].map(sName => `
-            <div class="form-check form-check-inline m-0 me-2">
-              <input class="form-check-input att-status-radio" type="radio"
-                name="att_${escapeHtml(code)}" id="att_${escapeHtml(code)}_${sName}"
-                data-code="${escapeHtml(code)}" value="${sName}" ${st === sName ? 'checked' : ''}>
-              <label class="form-check-label small fw-bold" for="att_${escapeHtml(code)}_${sName}">${sName}</label>
-            </div>
-          `).join('');
-          return `<tr><td class="fw-bold">${escapeHtml(code)}</td><td class="student-name-cell" title="${escapeHtml(std.name)}">${escapeHtml(std.name)}</td><td class="text-center">${radios}</td></tr>`;
+        tbody.innerHTML = students.map((s, idx) => {
+          const code = normalizeCode(s.studentCode);
+          const curStatus = dateMap[code] || 'มา';
+          const radioName = `att_status_${idx}`;
+          return `
+            <tr data-student-code="${escapeHtml(code)}">
+              <td class="fw-bold">${escapeHtml(code)}</td>
+              <td class="student-name-cell" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</td>
+              <td class="text-center">
+                <div class="btn-group btn-group-sm" role="group">
+                  <input type="radio" class="btn-check" name="${radioName}" id="${radioName}_p" value="มา" ${curStatus === 'มา' ? 'checked' : ''}>
+                  <label class="btn btn-outline-success" for="${radioName}_p">มา</label>
+
+                  <input type="radio" class="btn-check" name="${radioName}" id="${radioName}_l" value="สาย" ${curStatus === 'สาย' ? 'checked' : ''}>
+                  <label class="btn btn-outline-warning" for="${radioName}_l">สาย</label>
+
+                  <input type="radio" class="btn-check" name="${radioName}" id="${radioName}_v" value="ลา" ${curStatus === 'ลา' ? 'checked' : ''}>
+                  <label class="btn btn-outline-info" for="${radioName}_v">ลา</label>
+
+                  <input type="radio" class="btn-check" name="${radioName}" id="${radioName}_a" value="ขาด" ${curStatus === 'ขาด' ? 'checked' : ''}>
+                  <label class="btn btn-outline-danger" for="${radioName}_a">ขาด</label>
+                </div>
+              </td>
+            </tr>
+          `;
         }).join('');
 
-        renderTeacherAttendanceSummary(classStudents, allAtt, cls, sbj, term);
-      };
-
-      if (Array.isArray(cachedRows)) renderAttRows(cachedRows);
-
-      try {
-        const allTermAttRes = await runServer('getAttendanceData', [cls, sbj, '', term]);
-        const allAtt = (allTermAttRes && allTermAttRes.data) ? allTermAttRes.data : [];
-        try { localStorage.setItem(cacheKey, JSON.stringify(allAtt)); } catch (e) {}
-        renderAttRows(allAtt);
+        renderAttendanceSummaryTable(allSubjectRows, students);
       } catch (err) {
-        if (!Array.isArray(cachedRows)) {
-          tbody.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-3 no-sticky-first">โหลดข้อมูลเช็กชื่อไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
-        }
+        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-3 no-sticky-first">โหลดข้อมูลไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
       }
     }
 
     function markAllPresent() {
-      document.querySelectorAll('.att-status-radio[value="มา"]').forEach(r => { r.checked = true; });
+      document.querySelectorAll('#tbl-attendance-body input[type="radio"][value="มา"]').forEach(rb => {
+        rb.checked = true;
+      });
     }
 
     async function saveAttendance() {
       const term = getCurrentTerm();
       const cls = document.getElementById('att-class')?.value || '';
       const sbj = document.getElementById('att-subject')?.value || '';
-      const dateVal = document.getElementById('att-date')?.value || '';
-      if (!cls || !sbj || !dateVal) { alert('กรุณาเลือกระดับชั้น รายวิชา และวันที่ให้ครบถ้วน'); return; }
+      const dateStr = document.getElementById('att-date')?.value || '';
 
-      const listToSave = Array.from(document.querySelectorAll('.att-status-radio:checked')).map(r => ({
-        date: dateVal, studentCode: normalizeCode(r.dataset.code), classGroup: cls, subject: sbj, status: r.value, term
-      }));
-      if (listToSave.length === 0) { alert('ไม่พบรายชื่อนักเรียนสำหรับบันทึก'); return; }
+      if (!cls || !sbj || !dateStr) {
+        alert('กรุณาเลือกระดับชั้น รายวิชา และวันที่ให้ครบถ้วน');
+        return;
+      }
 
-      const prevAtt = [...currentAttendanceRows];
-      const mergedAtt = currentAttendanceRows.filter(r => r.date !== dateVal).concat(
-        listToSave.map((item, idx) => ({ rowIndex: 0, attendanceId: 'ATT_LOCAL_' + (Date.now() + idx), ...item }))
-      );
-
-      currentAttendanceRows = mergedAtt;
-      try { localStorage.setItem(getAttendanceCacheKey(cls, sbj, term), JSON.stringify(mergedAtt)); } catch (e) {}
-
-      const enrolledNames = new Set(
-        globalEnrollments
-          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
-          .map(e => String(e.studentName || '').trim())
-      );
-      const classStudents = globalStudents.filter(s => {
-        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
-        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
+      const rows = document.querySelectorAll('#tbl-attendance-body tr[data-student-code]');
+      const payloadList = [];
+      rows.forEach(tr => {
+        const code = normalizeCode(tr.getAttribute('data-student-code'));
+        const checked = tr.querySelector('input[type="radio"]:checked');
+        if (code && checked) {
+          payloadList.push({
+            date: dateStr,
+            studentCode: code,
+            classGroup: cls,
+            subject: sbj,
+            status: checked.value,
+            term
+          });
+        }
       });
-      renderTeacherAttendanceSummary(classStudents, mergedAtt, cls, sbj, term);
+
+      if (payloadList.length === 0) {
+        alert('ไม่พบรายชื่อนักเรียนสำหรับบันทึก');
+        return;
+      }
 
       try {
-        const res = await runServer('saveBatchAttendance', [listToSave]);
-        alert(res.message || 'บันทึกการเช็กชื่อเรียบร้อยแล้ว');
-        loadAttendanceList();
+        const res = await runServer('saveBatchAttendance', [payloadList]);
+        alert((res && res.message) || 'บันทึกการเช็กชื่อเรียบร้อยแล้ว');
+        await loadAttendanceList();
       } catch (err) {
-        currentAttendanceRows = prevAtt;
-        renderTeacherAttendanceSummary(classStudents, prevAtt, cls, sbj, term);
-        alert('บันทึกการเช็กชื่อไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกการเช็กชื่อไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -3239,82 +3191,75 @@
       const term = getCurrentTerm();
       const cls = document.getElementById('att-class')?.value || '';
       const sbj = document.getElementById('att-subject')?.value || '';
-      const dateVal = document.getElementById('att-date')?.value || '';
-      if (!cls || !sbj || !dateVal) return;
-      if (!confirm(`ยืนยันการลบข้อมูลการเช็กชื่อวันที่ ${dateVal} ของวิชา ${sbj} ใช่หรือไม่?`)) return;
+      const dateStr = document.getElementById('att-date')?.value || '';
 
-      const prevAtt = [...currentAttendanceRows];
-      const remainingAtt = currentAttendanceRows.filter(r => r.date !== dateVal);
-      currentAttendanceRows = remainingAtt;
-      try { localStorage.setItem(getAttendanceCacheKey(cls, sbj, term), JSON.stringify(remainingAtt)); } catch (e) {}
-
-      const enrolledNames = new Set(
-        globalEnrollments
-          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
-          .map(e => String(e.studentName || '').trim())
-      );
-      const classStudents = globalStudents.filter(s => {
-        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
-        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
-      });
-      renderTeacherAttendanceSummary(classStudents, remainingAtt, cls, sbj, term);
+      if (!cls || !sbj || !dateStr) {
+        alert('กรุณาเลือกระดับชั้น รายวิชา และวันที่ที่ต้องการลบ');
+        return;
+      }
+      if (!confirm(`ยืนยันการลบข้อมูลการเช็กชื่อของ ${cls} วิชา ${sbj} วันที่ ${formatDateDisplay(dateStr)} ใช่หรือไม่?`)) return;
 
       try {
-        const res = await runServer('deleteAttendanceData', [cls, sbj, dateVal, term]);
-        alert(res.message || 'ลบข้อมูลเรียบร้อยแล้ว');
-        loadAttendanceList();
+        const res = await runServer('deleteAttendanceData', [cls, sbj, dateStr, term]);
+        alert((res && res.message) || 'ลบข้อมูลเรียบร้อยแล้ว');
+        await loadAttendanceList();
       } catch (err) {
-        currentAttendanceRows = prevAtt;
-        renderTeacherAttendanceSummary(classStudents, prevAtt, cls, sbj, term);
-        alert('ลบข้อมูลไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('ลบข้อมูลไม่สำเร็จ: ' + err.message);
       }
     }
 
-    function renderTeacherAttendanceSummary(classStudents, allAtt, cls, sbj, term) {
-      const sumBody = document.getElementById('tbl-teacher-att-summary-body');
-      if (!sumBody) return;
-      currentAttendanceRows = allAtt;
+    function renderAttendanceSummaryTable(rows, students) {
+      const tbody = document.getElementById('tbl-teacher-att-summary-body');
+      if (!tbody) return;
       currentAttendanceSummaryMap = {};
 
-      if (classStudents.length === 0) {
-        sumBody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3 no-sticky-first">ไม่มีรายชื่อนักเรียน</td></tr>';
+      if (!students || students.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3 no-sticky-first">ยังไม่มีข้อมูลสรุปเวลาเรียน</td></tr>';
         return;
       }
 
-      sumBody.innerHTML = classStudents.map(std => {
-        const code = normalizeCode(std.studentCode);
-        const rows = allAtt.filter(r => normalizeCode(r.studentCode) === code);
-        currentAttendanceSummaryMap[code] = { student: std, rows };
+      const historyByCode = {};
+      (rows || []).forEach(r => {
+        const c = normalizeCode(r.studentCode);
+        if (!historyByCode[c]) historyByCode[c] = [];
+        historyByCode[c].push(r);
+      });
+
+      tbody.innerHTML = students.map(s => {
+        const code = normalizeCode(s.studentCode);
+        const records = (historyByCode[code] || []).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        currentAttendanceSummaryMap[code] = { student: s, records };
 
         let present = 0, late = 0, leave = 0, absent = 0;
-        rows.forEach(r => {
-          if (r.status === 'มา') present++;
-          else if (r.status === 'สาย') late++;
-          else if (r.status === 'ลา') leave++;
-          else if (r.status === 'ขาด') absent++;
+        records.forEach(rec => {
+          if (rec.status === 'มา') present++;
+          else if (rec.status === 'สาย') late++;
+          else if (rec.status === 'ลา') leave++;
+          else if (rec.status === 'ขาด') absent++;
         });
 
-        const total = rows.length;
-        const pct = total > 0 ? (((present + late + leave) / total) * 100).toFixed(1) : '100.0';
-        const examBadge = parseFloat(pct) >= 80
+        const total = present + late + leave + absent;
+        const attendedEffective = present + late + leave;
+        const pct = total > 0 ? ((attendedEffective / total) * 100) : 100;
+        const pctText = pct.toFixed(1);
+        const eligibleBadge = pct >= 80
           ? '<span class="badge bg-success">มีสิทธิ์สอบ</span>'
-          : '<span class="badge bg-danger">ไม่ถึงเกณฑ์</span>';
+          : '<span class="badge bg-danger">มส / ไม่ครบ</span>';
 
         return `
           <tr>
             <td class="text-center fw-bold">${escapeHtml(code)}</td>
-            <td class="student-name-cell" title="${escapeHtml(std.name)}">${escapeHtml(std.name)}</td>
+            <td class="student-name-cell" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</td>
             <td class="text-center text-success fw-bold">${present}</td>
             <td class="text-center text-warning fw-bold">${late}</td>
             <td class="text-center text-info fw-bold">${leave}</td>
             <td class="text-center text-danger fw-bold">${absent}</td>
             <td class="text-center fw-bold">${total}</td>
-            <td class="text-center fw-bold">${pct}%</td>
-            <td class="text-center">${examBadge}</td>
+            <td class="text-center fw-bold">${pctText}%</td>
+            <td class="text-center">${eligibleBadge}</td>
             <td class="text-center">
-              <button type="button" class="btn btn-sm btn-outline-primary"
-                onclick="openStudentAttendanceDetailModal('${escapeHtml(code)}', '${escapeHtml(cls)}', '${escapeHtml(sbj)}', '${escapeHtml(term)}')">
-                <i class="bi bi-clock-history"></i> ดู
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="openStudentAttendanceDetailModal('${escapeHtml(code)}')">
+                <i class="bi bi-clock-history"></i>
               </button>
             </td>
           </tr>
@@ -3322,192 +3267,168 @@
       }).join('');
     }
 
-    function openStudentAttendanceDetailModal(studentCode, cls, sbj, term) {
+    function openStudentAttendanceDetailModal(studentCode) {
       const code = normalizeCode(studentCode);
       const entry = currentAttendanceSummaryMap[code];
       if (!entry) return;
 
-      activeAttendanceDetailContext = { studentCode: code, classGroup: cls, subjectName: sbj, term };
-      document.getElementById('attDetailStdName').textContent = `${entry.student.name} (${code}) - ${cls}`;
-      document.getElementById('attDetailSubject').textContent = `รายวิชา: ${sbj} | ภาคเรียน: ${term}`;
+      activeAttendanceDetailContext = {
+        studentCode: code,
+        studentName: entry.student.name,
+        classGroup: document.getElementById('att-class')?.value || entry.student.classGroup || '',
+        subjectName: document.getElementById('att-subject')?.value || '',
+        term: getCurrentTerm()
+      };
 
-      const tbody = document.getElementById('tbl-student-att-detail-body');
-      const rows = entry.rows || [];
+      document.getElementById('attDetailStdName').textContent = `${entry.student.name} (${code})`;
+      document.getElementById('attDetailSubject').textContent = `วิชา: ${activeAttendanceDetailContext.subjectName} | ภาคเรียน: ${activeAttendanceDetailContext.term}`;
 
-      if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">ยังไม่มีประวัติการเช็กชื่อ</td></tr>';
-      } else {
-        tbody.innerHTML = rows.map(r => `
-          <tr>
-            <td>${escapeHtml(formatDateDisplay(r.date))}</td>
-            <td class="text-center">
-              <select class="form-select form-select-sm d-inline-block w-auto"
-                onchange="updateSingleAttendanceStatus(${Number(r.rowIndex || 0)}, '${escapeHtml(r.attendanceId)}', '${escapeHtml(r.date)}', '${escapeHtml(code)}', this.value)">
-                <option value="มา" ${r.status === 'มา' ? 'selected' : ''}>มา</option>
-                <option value="สาย" ${r.status === 'สาย' ? 'selected' : ''}>สาย</option>
-                <option value="ลา" ${r.status === 'ลา' ? 'selected' : ''}>ลา</option>
-                <option value="ขาด" ${r.status === 'ขาด' ? 'selected' : ''}>ขาด</option>
-              </select>
-            </td>
-            <td class="text-center">
-              <button type="button" class="btn btn-sm btn-outline-danger"
-                onclick="deleteSingleAttendanceRecord('${escapeHtml(r.attendanceId)}', '${escapeHtml(r.date)}', '${escapeHtml(code)}', '${escapeHtml(r.status)}')">
-                <i class="bi bi-trash"></i>
-              </button>
-            </td>
-          </tr>
-        `).join('');
-      }
+      renderStudentAttendanceDetailRows(entry.records);
       new bootstrap.Modal(document.getElementById('mdlStudentAttendanceDetail')).show();
     }
 
-    async function updateSingleAttendanceStatus(rowIndex, attId, dateStr, studentCode, newStatus) {
-      if (!activeAttendanceDetailContext) return;
-      const prevAtt = [...currentAttendanceRows];
-      currentAttendanceRows = currentAttendanceRows.map(r => {
-        const matchRow = (Number(rowIndex) > 0 && Number(r.rowIndex) === Number(rowIndex)) ||
-          (attId && r.attendanceId === attId) ||
-          (r.date === dateStr && normalizeCode(r.studentCode) === normalizeCode(studentCode));
-        return matchRow ? { ...r, status: newStatus } : r;
-      });
-
-      const { classGroup: cls, subjectName: sbj, term } = activeAttendanceDetailContext;
-      try { localStorage.setItem(getAttendanceCacheKey(cls, sbj, term), JSON.stringify(currentAttendanceRows)); } catch (e) {}
-
-      const enrolledNames = new Set(
-        globalEnrollments
-          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
-          .map(e => String(e.studentName || '').trim())
-      );
-      const classStudents = globalStudents.filter(s => {
-        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
-        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
-      });
-      renderTeacherAttendanceSummary(classStudents, currentAttendanceRows, cls, sbj, term);
-
-      try {
-        await runServer('updateSingleAttendanceById', [rowIndex, attId, cls, sbj, dateStr, studentCode, newStatus]);
-      } catch (err) {
-        currentAttendanceRows = prevAtt;
-        renderTeacherAttendanceSummary(classStudents, prevAtt, cls, sbj, term);
-        alert('แก้ไขสถานะไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+    function renderStudentAttendanceDetailRows(records) {
+      const tbody = document.getElementById('tbl-student-att-detail-body');
+      if (!tbody) return;
+      if (!records || records.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">ไม่พบประวัติการเข้าเรียน</td></tr>';
+        return;
       }
+
+      const colorMap = { 'มา': 'bg-success', 'สาย': 'bg-warning text-dark', 'ลา': 'bg-info text-dark', 'ขาด': 'bg-danger' };
+      tbody.innerHTML = records.map(r => `
+        <tr>
+          <td>${escapeHtml(formatDateDisplay(r.date))}</td>
+          <td class="text-center"><span class="badge ${colorMap[r.status] || 'bg-secondary'}">${escapeHtml(r.status)}</span></td>
+          <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteSingleAttendanceRecord('${escapeHtml(r.attendanceId)}', '${escapeHtml(r.date)}', '${escapeHtml(r.status)}')">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
     }
 
-    async function deleteSingleAttendanceRecord(attId, dateStr, studentCode, statusStr) {
-      if (!activeAttendanceDetailContext || !confirm('ยืนยันการลบรายการบันทึกเวลาเรียนนี้ใช่หรือไม่?')) return;
-      const { classGroup: cls, subjectName: sbj, term } = activeAttendanceDetailContext;
-      const prevAtt = [...currentAttendanceRows];
-      const nextAtt = currentAttendanceRows.filter(r => {
-        const matchId = attId && r.attendanceId === attId;
-        const matchFields = r.date === dateStr && normalizeCode(r.studentCode) === normalizeCode(studentCode) && (!statusStr || r.status === statusStr);
-        return !(matchId || matchFields);
-      });
+    async function deleteSingleAttendanceRecord(attId, dateStr, statusStr) {
+      if (!activeAttendanceDetailContext) return;
+      if (!confirm(`ยืนยันการลบรายการวันที่ ${formatDateDisplay(dateStr)} (${statusStr}) ใช่หรือไม่?`)) return;
 
-      currentAttendanceRows = nextAtt;
-      try { localStorage.setItem(getAttendanceCacheKey(cls, sbj, term), JSON.stringify(nextAtt)); } catch (e) {}
-      bootstrap.Modal.getInstance(document.getElementById('mdlStudentAttendanceDetail'))?.hide();
-
-      const enrolledNames = new Set(
-        globalEnrollments
-          .filter(e => normalizeTerm(e.term) === term && String(e.classGroup || '').trim() === cls && String(e.subjectName || '').trim() === sbj)
-          .map(e => String(e.studentName || '').trim())
-      );
-      const classStudents = globalStudents.filter(s => {
-        const matchCls = String(s.classGroup || '').trim() === cls && isStudentInTerm(s, term);
-        return enrolledNames.size === 0 ? matchCls : (matchCls && enrolledNames.has(String(s.name || '').trim()));
-      });
-      renderTeacherAttendanceSummary(classStudents, nextAtt, cls, sbj, term);
-
+      const { studentCode, classGroup, subjectName, term } = activeAttendanceDetailContext;
       try {
-        await runServer('deleteSingleAttendanceById', [attId, cls, sbj, dateStr, studentCode, statusStr, term]);
+        await runServer('deleteSingleAttendanceById', [attId, classGroup, subjectName, dateStr, studentCode, statusStr, term]);
+        await loadAttendanceList();
+        const updatedEntry = currentAttendanceSummaryMap[studentCode];
+        renderStudentAttendanceDetailRows(updatedEntry ? updatedEntry.records : []);
       } catch (err) {
-        currentAttendanceRows = prevAtt;
-        renderTeacherAttendanceSummary(classStudents, prevAtt, cls, sbj, term);
-        alert('ลบรายการไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('ลบรายการไม่สำเร็จ: ' + err.message);
       }
     }
 
     function exportAttendanceSummaryToExcel() {
-      const sbj = document.getElementById('att-subject')?.value || '';
+      const term = getCurrentTerm();
       const cls = document.getElementById('att-class')?.value || '';
-      const fileName = buildExportFileName('สรุปเวลาเรียน', sbj, cls, getCurrentTerm());
-      exportHtmlTableToExcel(document.getElementById('tbl-teacher-att-summary-main'), fileName);
+      const sbj = document.getElementById('att-subject')?.value || '';
+      if (!sbj) { alert('กรุณาเลือกรายวิชาก่อนส่งออกสรุปเวลาเรียน'); return; }
+
+      const students = getEnrolledStudentsForContext_(cls, sbj, term);
+      let html = '<table border="1"><thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>มา</th><th>สาย</th><th>ลา</th><th>ขาด</th><th>รวมคาบ</th><th>ร้อยละ (%)</th><th>สิทธิ์สอบ</th></tr></thead><tbody>';
+
+      students.forEach(s => {
+        const code = normalizeCode(s.studentCode);
+        const entry = currentAttendanceSummaryMap[code];
+        const recs = entry ? entry.records : [];
+        let p = 0, l = 0, v = 0, a = 0;
+        recs.forEach(r => {
+          if (r.status === 'มา') p++;
+          else if (r.status === 'สาย') l++;
+          else if (r.status === 'ลา') v++;
+          else if (r.status === 'ขาด') a++;
+        });
+        const tot = p + l + v + a;
+        const pct = tot > 0 ? (((p + l + v) / tot) * 100).toFixed(1) : '100.0';
+        const elig = parseFloat(pct) >= 80 ? 'มีสิทธิ์สอบ' : 'มส / ไม่ครบ';
+        html += `<tr><td>'${escapeHtml(code)}</td><td>${escapeHtml(s.name)}</td><td>${p}</td><td>${l}</td><td>${v}</td><td>${a}</td><td>${tot}</td><td>${pct}%</td><td>${elig}</td></tr>`;
+      });
+
+      html += '</tbody></table>';
+      downloadExcelHtml(html, `สรุปเวลาเรียน_${sbj}_${cls || 'ทุกห้อง'}_ภาค${term.replace('/', '-')}.xls`);
     }
 
-    // --- Tab 8: Reports ---
+    // --- Tab 8: Reports & Grades ---
     function renderReports() {
       const container = document.getElementById('container-reports-table');
       if (!container) return;
 
       const term = getCurrentTerm();
-      const clsFilter = document.getElementById('flt-rpt-class')?.value || '';
-      const sbjFilter = document.getElementById('flt-rpt-subject')?.value || '';
+      const cls = document.getElementById('flt-rpt-class')?.value || '';
+      const sbj = document.getElementById('flt-rpt-subject')?.value || '';
       const search = (document.getElementById('flt-rpt-search')?.value || '').trim().toLowerCase();
 
-      if (!sbjFilter) {
-        container.innerHTML = `<p class="text-center text-muted py-4">กรุณาเลือกรายวิชาในภาคเรียน ${escapeHtml(term)} เพื่อดูรายงานสรุปคะแนนและตัดเกรด</p>`;
+      if (!sbj) {
+        container.innerHTML = `<p class="text-center text-muted py-4">กรุณาเลือกรายวิชาเพื่อแสดงรายงานสรุปคะแนนและตัดเกรด (ภาคเรียน ${escapeHtml(term)})</p>`;
         return;
       }
 
       const assignments = globalAssignments.filter(a =>
         normalizeTerm(a.term) === term &&
-        String(a.subject || '').trim() === sbjFilter &&
-        (!clsFilter || String(a.classGroup || '').trim() === clsFilter || String(a.classGroup || '').trim() === 'ทุกชั้น')
+        String(a.subject || '').trim() === sbj &&
+        (!cls || String(a.classGroup || '').trim() === cls || String(a.classGroup || '').trim() === 'ทุกชั้น')
       );
       const maxTotal = assignments.reduce((sum, a) => sum + Number(a.score || 0), 0);
 
-      const enrolledNames = new Set(
-        globalEnrollments
-          .filter(e =>
-            normalizeTerm(e.term) === term &&
-            String(e.subjectName || '').trim() === sbjFilter &&
-            (!clsFilter || String(e.classGroup || '').trim() === clsFilter)
-          )
-          .map(e => String(e.studentName || '').trim())
-      );
+      let students = getEnrolledStudentsForContext_(cls, sbj, term);
+      if (search) {
+        students = students.filter(s =>
+          normalizeCode(s.studentCode).toLowerCase().includes(search) ||
+          String(s.name || '').toLowerCase().includes(search)
+        );
+      }
 
-      const students = globalStudents.filter(s =>
-        isStudentInTerm(s, term) &&
-        (!clsFilter || String(s.classGroup || '').trim() === clsFilter) &&
-        (enrolledNames.size === 0 || enrolledNames.has(String(s.name || '').trim())) &&
-        (!search || normalizeCode(s.studentCode).toLowerCase().includes(search) || String(s.name || '').toLowerCase().includes(search))
-      );
+      if (students.length === 0) {
+        container.innerHTML = `<p class="text-center text-muted py-4">ไม่พบรายชื่อนักเรียนในภาคเรียน ${escapeHtml(term)}</p>`;
+        return;
+      }
 
       container.innerHTML = `
-        <table id="tbl-reports-export" class="table table-bordered table-hover align-middle table-report-single-line table-sticky-freeze freeze-two-cols table-student-row-lock mb-0">
+        <table id="tbl-report-grades-export" class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols table-student-row-lock table-report-single-line mb-0">
           <thead>
             <tr>
-              <th style="width: 90px;">รหัส</th>
+              <th class="text-center">รหัส</th>
               <th class="col-std-name">ชื่อ-นามสกุล</th>
-              <th class="text-center" style="width: 90px;">ห้อง</th>
-              ${assignments.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small class="text-muted fw-normal">เต็ม ${Number(a.score || 0)} คะแนน</small></th>`).join('')}
-              <th class="text-center">รวมคะแนน<br><small class="text-muted fw-normal">เต็ม ${maxTotal} คะแนน</small></th>
-              <th class="text-center">%</th>
+              ${assignments.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small class="text-muted">(เต็ม ${Number(a.score || 0)})</small></th>`).join('')}
+              <th class="text-center">รวมคะแนน<br><small class="text-muted">(เต็ม ${maxTotal})</small></th>
+              <th class="text-center">ร้อยละ</th>
               <th class="text-center">เกรด</th>
             </tr>
           </thead>
           <tbody>
-            ${students.map(std => {
-              const code = normalizeCode(std.studentCode);
+            ${students.map(s => {
+              const code = normalizeCode(s.studentCode);
               let earned = 0;
-              const scoreCells = assignments.map(asn => {
-                const sub = globalSubmissions.find(s => normalizeCode(s.studentCode) === code && String(s.assignmentId) === String(asn.id));
-                const val = (sub && sub.score !== '' && sub.score !== null && sub.score !== undefined && !isNaN(Number(sub.score)))
-                  ? Number(sub.score) : 0;
-                earned += val;
-                return `<td class="text-center">${val}</td>`;
+              const scoreCols = assignments.map(a => {
+                const sub = globalSubmissions.find(item =>
+                  normalizeCode(item.studentCode) === code &&
+                  String(item.assignmentId || '').trim() === String(a.id || '').trim()
+                );
+                if (sub && sub.status !== 'ส่งงานผิด' && sub.score !== '' && sub.score !== null && sub.score !== undefined && !isNaN(Number(sub.score))) {
+                  const sc = Number(sub.score);
+                  earned += sc;
+                  return `<td class="text-center">${sc}</td>`;
+                }
+                return `<td class="text-center text-muted">-</td>`;
               }).join('');
-              const pct = maxTotal > 0 ? (earned / maxTotal) * 100 : 0;
+
+              const pct = maxTotal > 0 ? ((earned / maxTotal) * 100) : 0;
+              const grade = getGradeFromPercent(pct);
+
               return `
                 <tr>
-                  <td class="fw-bold">${escapeHtml(code)}</td>
-                  <td class="col-std-name student-name-cell" title="${escapeHtml(std.name)}">${escapeHtml(std.name)}</td>
-                  <td class="text-center">${escapeHtml(std.classGroup)}</td>
-                  ${scoreCells}
+                  <td class="text-center fw-bold">${escapeHtml(code)}</td>
+                  <td class="col-std-name student-name-cell" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</td>
+                  ${scoreCols}
                   <td class="text-center fw-bold text-primary">${earned}</td>
                   <td class="text-center">${pct.toFixed(1)}%</td>
-                  <td class="text-center fw-bold">${getGradeFromPercent(pct)}</td>
+                  <td class="text-center fw-bold"><span class="badge bg-primary">${grade}</span></td>
                 </tr>
               `;
             }).join('')}
@@ -3517,310 +3438,449 @@
     }
 
     function exportToExcel() {
-      const sbj = document.getElementById('flt-rpt-subject')?.value || '';
-      const cls = document.getElementById('flt-rpt-class')?.value || '';
-      const fileName = buildExportFileName('รายงานเกรด', sbj, cls, getCurrentTerm());
-      exportHtmlTableToExcel(document.getElementById('tbl-reports-export'), fileName);
+      const table = document.getElementById('tbl-report-grades-export');
+      if (!table) {
+        alert('กรุณาเลือกรายวิชาเพื่อสร้างตารางรายงานก่อนส่งออกไฟล์ Excel');
+        return;
+      }
+      const sbj = document.getElementById('flt-rpt-subject')?.value || 'รายงานคะแนน';
+      const cls = document.getElementById('flt-rpt-class')?.value || 'ทุกห้อง';
+      const term = getCurrentTerm().replace('/', '-');
+      downloadExcelHtml(table.outerHTML, `เกรด_${sbj}_${cls}_ภาค${term}.xls`);
     }
 
-    function exportHtmlTableToExcel(tableEl, filePrefix) {
-      if (!tableEl) { alert('ไม่พบตารางข้อมูลสำหรับส่งออก'); return; }
-      const safeFileName = sanitizeExcelFileNamePart(filePrefix) || 'Report_Export';
-      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"></head><body>${tableEl.outerHTML}</body></html>`;
-      const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    function downloadExcelHtml(tableHtml, filename) {
+      const blob = new Blob([
+        '\ufeff<html><head><meta charset="UTF-8"></head><body>' + tableHtml + '</body></html>'
+      ], { type: 'application/vnd.ms-excel;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${safeFileName}.xls`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }
-    // --- Student Portal (Active + Enrolled Subjects Only) ---
-    function getStudentActiveEnrolledSubjects(student, term) {
-      const targetTerm = normalizeTerm(term || getCurrentTerm());
-      const stdName = String((student && student.name) || '').trim();
-      const stdClass = String((student && student.classGroup) || '').trim();
-
-      const enrolledNames = new Set(
-        (globalEnrollments || [])
-          .filter(e =>
-            normalizeTerm(e.term) === targetTerm &&
-            String(e.studentName || '').trim() === stdName &&
-            (!stdClass || String(e.classGroup || '').trim() === stdClass)
-          )
-          .map(e => String(e.subjectName || '').trim())
-          .filter(Boolean)
-      );
-
-      const activeSubjectsInTerm = (globalSubjects || [])
-        .filter(s => normalizeTerm(s.term) === targetTerm && String(s.status || '').trim().toLowerCase() === 'active')
-        .map(s => String(s.name || '').trim())
-        .filter(Boolean);
-
-      return activeSubjectsInTerm.filter(sbj => enrolledNames.has(sbj));
-    }
+  </script>
+  <script>
+    // =========================================================================
+    // PART B (HALF 2): STUDENT PORTAL, DUE-DATE LOCK, GROUP WORK & MATERIALS
+    // =========================================================================
 
     function toggleShowStudentCode() {
       const input = document.getElementById('std-search-code');
       const icon = document.getElementById('icon-toggle-code');
-      if (!input || !icon) return;
+      if (!input) return;
       if (input.type === 'password') {
         input.type = 'text';
-        icon.className = 'bi bi-eye-slash';
+        if (icon) icon.className = 'bi bi-eye-slash';
       } else {
         input.type = 'password';
-        icon.className = 'bi bi-eye';
+        if (icon) icon.className = 'bi bi-eye';
       }
     }
 
-    async function verifyAndSearchStudentTasks() {
-      const cls = document.getElementById('std-search-class').value;
-      const code = normalizeCode(document.getElementById('std-search-code').value);
-      if (!cls || !code) { alert('กรุณาเลือกระดับชั้น/ห้อง และกรอกเลขประจำตัวนักเรียน'); return; }
+    function isAssignmentPastDue(dueDateStr) {
+      if (!dueDateStr) return false;
+      const match = String(dueDateStr).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+      if (!match) return false;
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      return todayStr > match[1];
+    }
 
-      loadDataCache();
-      const localFound = globalStudents.find(s => {
-        const sCode = normalizeCode(s.studentCode);
-        return (sCode === code || sCode.replace(/^0+/, '') === code.replace(/^0+/, '')) && String(s.classGroup || '').trim() === cls;
+    function getStudentGroupForSubject(student, subjectName, term) {
+      const targetTerm = normalizeTerm(term || getCurrentTerm());
+      const sName = String(student.name || '').trim();
+      const sClass = String(student.classGroup || '').trim();
+      const sbj = String(subjectName || '').trim();
+
+      const enrMatch = globalEnrollments.find(e =>
+        normalizeTerm(e.term) === targetTerm &&
+        String(e.studentName || '').trim() === sName &&
+        (!sClass || String(e.classGroup || '').trim() === sClass) &&
+        String(e.subjectName || '').trim() === sbj &&
+        String(e.studentGroup || '').trim() !== ''
+      );
+      if (enrMatch) return String(enrMatch.studentGroup || '').trim();
+
+      const anyEnrMatch = globalEnrollments.find(e =>
+        normalizeTerm(e.term) === targetTerm &&
+        String(e.studentName || '').trim() === sName &&
+        String(e.studentGroup || '').trim() !== ''
+      );
+      if (anyEnrMatch) return String(anyEnrMatch.studentGroup || '').trim();
+
+      return String(student.studentGroup || '').trim();
+    }
+
+    function getGroupMembersForAssignment(submitterStudent, assignment, term) {
+      const targetTerm = normalizeTerm(term || getCurrentTerm());
+      const grpName = getStudentGroupForSubject(submitterStudent, assignment.subject, targetTerm);
+      if (!grpName) return [];
+
+      return globalStudents.filter(s => {
+        if (!isStudentInTerm(s, targetTerm)) return false;
+        if (assignment.classGroup && assignment.classGroup !== 'ทุกชั้น' && String(s.classGroup || '').trim() !== String(assignment.classGroup).trim()) {
+          return false;
+        }
+        const memberGrp = getStudentGroupForSubject(s, assignment.subject, targetTerm);
+        return memberGrp === grpName;
       });
-      if (localFound) {
-        loggedInStudent = localFound;
-        renderStudentDashboardAfterLogin(loggedInStudent);
+    }
+
+    function findEffectiveSubmissionForStudent(student, assignment, term) {
+      const targetTerm = normalizeTerm(term || getCurrentTerm());
+      const sCode = normalizeCode(student.studentCode);
+      const asnId = String(assignment.id || '').trim();
+
+      const directSub = globalSubmissions.find(sub =>
+        normalizeCode(sub.studentCode) === sCode &&
+        String(sub.assignmentId || '').trim() === asnId
+      );
+
+      if (assignment.workType === 'group') {
+        const grpName = getStudentGroupForSubject(student, assignment.subject, targetTerm);
+        if (grpName) {
+          const members = getGroupMembersForAssignment(student, assignment, targetTerm);
+          const memberCodes = members.map(m => normalizeCode(m.studentCode));
+
+          const groupSub = globalSubmissions.find(sub =>
+            String(sub.assignmentId || '').trim() === asnId &&
+            memberCodes.includes(normalizeCode(sub.studentCode)) &&
+            (String(sub.link || '').trim() !== '' || sub.status === 'ส่งแล้ว' || sub.status === 'ตรวจแล้ว') &&
+            sub.status !== 'ส่งงานผิด'
+          );
+
+          if (groupSub) {
+            const submitterObj = globalStudents.find(st => normalizeCode(st.studentCode) === normalizeCode(groupSub.studentCode));
+            const submitterName = submitterObj ? submitterObj.name : normalizeCode(groupSub.studentCode);
+            return {
+              submission: directSub && directSub.status === 'ตรวจแล้ว' ? directSub : groupSub,
+              isSharedFromGroup: normalizeCode(groupSub.studentCode) !== sCode,
+              submittedByName: submitterName,
+              groupName: grpName
+            };
+          }
+        }
       }
 
+      return {
+        submission: directSub || null,
+        isSharedFromGroup: false,
+        submittedByName: student.name,
+        groupName: getStudentGroupForSubject(student, assignment.subject, targetTerm)
+      };
+    }
+
+    async function verifyAndSearchStudentTasks() {
+      const clsSelect = document.getElementById('std-search-class');
+      const codeInput = document.getElementById('std-search-code');
+      const selectedClass = clsSelect ? clsSelect.value.trim() : '';
+      const rawCode = codeInput ? normalizeCode(codeInput.value) : '';
+
+      if (!selectedClass) { alert('กรุณาเลือกระดับชั้น / ห้องก่อนครับ'); return; }
+      if (!rawCode) { alert('กรุณากรอกเลขประจำตัวนักเรียนก่อนครับ'); return; }
+
+      const container = document.getElementById('student-tasks-container');
+      container.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><div class="mt-2 small text-muted">กำลังตรวจสอบข้อมูลนักเรียนและภาระงาน...</div></div>';
+
       try {
-        const res = await runServer('checkStudentLogin', [code, cls]);
-        if (!res || !res.success) {
-          if (!localFound) alert((res && res.message) || 'ไม่พบข้อมูลนักเรียน');
+        const res = await runServer('checkStudentLogin', [rawCode, selectedClass]);
+        if (!res || !res.success || !res.student) {
+          container.innerHTML = `<div class="alert alert-danger text-center">${escapeHtml((res && res.message) || 'ไม่พบข้อมูลนักเรียน')}</div>`;
+          document.getElementById('student-summary-score-card').style.display = 'none';
+          document.getElementById('student-attendance-card').style.display = 'none';
           return;
         }
+
         loggedInStudent = res.student;
-        globalSubjects = res.subjects || globalSubjects;
-        globalEnrollments = res.enrollments || globalEnrollments;
-        globalAssignments = res.assignments || globalAssignments;
-        globalSubmissions = res.submissions || globalSubmissions;
-        globalMaterials = res.materials || globalMaterials;
+        if (res.subjects) globalSubjects = res.subjects;
+        if (res.enrollments) globalEnrollments = res.enrollments;
+        if (res.assignments) globalAssignments = res.assignments;
+        if (res.submissions) globalSubmissions = res.submissions;
+        if (res.materials) globalMaterials = res.materials;
         saveDataCache();
         syncTermOptionsFromData();
+
         renderStudentDashboardAfterLogin(loggedInStudent);
+        loadStudentAttendanceHistory(loggedInStudent);
       } catch (err) {
-        if (!localFound) alert('เกิดข้อผิดพลาดในการค้นหาข้อมูล: ' + err.message);
+        container.innerHTML = `<div class="alert alert-danger text-center">เกิดข้อผิดพลาด: ${escapeHtml(err.message)}</div>`;
       }
     }
 
     function renderStudentDashboardAfterLogin(student) {
       const term = getCurrentTerm();
-      const stdName = String(student.name || '').trim();
-      const stdClass = String(student.classGroup || '').trim();
-      const stdCode = normalizeCode(student.studentCode);
+      const sName = String(student.name || '').trim();
+      const sClass = String(student.classGroup || '').trim();
 
-      document.getElementById('student-summary-score-card').style.display = 'block';
-      document.getElementById('lbl-summary-student-name').textContent = `${stdName} (${stdCode})`;
-      document.getElementById('lbl-summary-student-class').textContent = `${stdClass} | ภาคเรียน ${term}`;
+      const activeSubjectsInTerm = getSubjectsForTerm(term)
+        .filter(s => String(s.status || '').trim().toLowerCase() === 'active')
+        .map(s => String(s.name || '').trim());
 
-      const enrolledActiveSubjects = getStudentActiveEnrolledSubjects(student, term);
-      const enrolledActiveSet = new Set(enrolledActiveSubjects);
+      const enrolledSubjects = globalEnrollments
+        .filter(e =>
+          normalizeTerm(e.term) === term &&
+          String(e.studentName || '').trim() === sName &&
+          (!sClass || String(e.classGroup || '').trim() === sClass)
+        )
+        .map(e => String(e.subjectName || '').trim())
+        .filter(sbjName => activeSubjectsInTerm.includes(sbjName));
 
-      const subjectFilter = document.getElementById('student-subject-filter');
-      const attSubjectFilter = document.getElementById('student-att-subject-filter');
-      const prevSubjFilter = subjectFilter ? subjectFilter.value : '';
-      const prevAttSubjFilter = attSubjectFilter ? attSubjectFilter.value : '';
+      const uniqueEnrolledSubjects = Array.from(new Set(enrolledSubjects));
 
-      subjectFilter.innerHTML = '<option value="">-- แสดงวิชาที่ลงทะเบียน (สถานะ active) ทั้งหมด --</option>';
-      attSubjectFilter.innerHTML = '<option value="">-- แสดงวิชาที่ลงทะเบียน (สถานะ active) ทั้งหมด --</option>';
-
-      enrolledActiveSubjects.forEach(sbj => {
-        const opt1 = document.createElement('option');
-        opt1.value = sbj;
-        opt1.textContent = sbj;
-        subjectFilter.appendChild(opt1);
-
-        const opt2 = document.createElement('option');
-        opt2.value = sbj;
-        opt2.textContent = sbj;
-        attSubjectFilter.appendChild(opt2);
-      });
-
-      if (prevSubjFilter && enrolledActiveSet.has(prevSubjFilter)) subjectFilter.value = prevSubjFilter;
-      if (prevAttSubjFilter && enrolledActiveSet.has(prevAttSubjFilter)) attSubjectFilter.value = prevAttSubjFilter;
-
-      const sumTbody = document.getElementById('tbl-student-score-summary');
-      if (enrolledActiveSubjects.length === 0) {
-        sumTbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3 no-sticky-first">ไม่พบรายวิชาที่เปิดสอน (active) และลงทะเบียนเรียนในภาคเรียน ${escapeHtml(term)}</td></tr>`;
-      } else {
-        sumTbody.innerHTML = enrolledActiveSubjects.map(sbj => {
-          const tasks = (globalAssignments || []).filter(a =>
-            normalizeTerm(a.term) === term &&
-            String(a.subject || '').trim() === sbj &&
-            (!a.classGroup || a.classGroup === 'ทุกชั้น' || String(a.classGroup).trim() === stdClass)
-          );
-          const maxScore = tasks.reduce((acc, t) => acc + Number(t.score || 0), 0);
-          let gotScore = 0;
-          tasks.forEach(t => {
-            const ownSub = (globalSubmissions || []).find(s => normalizeCode(s.studentCode) === stdCode && String(s.assignmentId) === String(t.id));
-            const grpInfo = getGroupSubmissionInfo(t, student, term);
-            const sub = ownSub || grpInfo.sharedSub;
-            if (sub && sub.score !== '' && sub.score !== null && sub.score !== undefined && !isNaN(Number(sub.score))) {
-              gotScore += Number(sub.score);
-            }
-          });
-          const pct = maxScore > 0 ? (gotScore / maxScore) * 100 : 0;
-          return `
-            <tr>
-              <td class="fw-bold">${escapeHtml(sbj)}</td>
-              <td class="text-center">${tasks.length}</td>
-              <td class="text-center fw-bold text-primary">${gotScore}</td>
-              <td class="text-center">${maxScore}</td>
-              <td class="text-center">${pct.toFixed(1)}%</td>
-              <td class="text-center fw-bold">${getGradeFromPercent(pct)}</td>
-            </tr>
-          `;
-        }).join('');
+      const subjectFilterSelect = document.getElementById('student-subject-filter');
+      if (subjectFilterSelect) {
+        const prevVal = subjectFilterSelect.value;
+        subjectFilterSelect.innerHTML = '<option value="">-- แสดงวิชาที่ลงทะเบียน (active) ทั้งหมด --</option>';
+        uniqueEnrolledSubjects.forEach(sbj => {
+          const opt = document.createElement('option');
+          opt.value = sbj;
+          opt.textContent = sbj;
+          subjectFilterSelect.appendChild(opt);
+        });
+        if (prevVal && uniqueEnrolledSubjects.includes(prevVal)) {
+          subjectFilterSelect.value = prevVal;
+        }
       }
 
+      const attSubjectFilter = document.getElementById('student-att-subject-filter');
+      if (attSubjectFilter) {
+        const prevAttVal = attSubjectFilter.value;
+        attSubjectFilter.innerHTML = '<option value="">-- แสดงวิชาที่ลงทะเบียน (active) ทั้งหมด --</option>';
+        uniqueEnrolledSubjects.forEach(sbj => {
+          const opt = document.createElement('option');
+          opt.value = sbj;
+          opt.textContent = sbj;
+          attSubjectFilter.appendChild(opt);
+        });
+        if (prevAttVal && uniqueEnrolledSubjects.includes(prevAttVal)) {
+          attSubjectFilter.value = prevAttVal;
+        }
+      }
+
+      renderStudentScoreSummaryCard(student, uniqueEnrolledSubjects, term);
       filterStudentTasksBySubject();
       renderStudentMaterialsList();
-      if (document.getElementById('student-attendance-card')?.style.display === 'block') {
-        filterStudentAttendanceBySubject();
+    }
+
+    function renderStudentScoreSummaryCard(student, enrolledSubjects, term) {
+      const card = document.getElementById('student-summary-score-card');
+      const tbody = document.getElementById('tbl-student-score-summary');
+      const lblName = document.getElementById('lbl-summary-student-name');
+      const lblClass = document.getElementById('lbl-summary-student-class');
+
+      if (!card || !tbody) return;
+      card.style.display = 'block';
+      if (lblName) lblName.textContent = `${student.name} (${normalizeCode(student.studentCode)})`;
+      if (lblClass) lblClass.textContent = `ห้อง ${student.classGroup} | ภาคเรียน ${term}`;
+
+      if (!enrolledSubjects || enrolledSubjects.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3 no-sticky-first">ไม่พบรายวิชาที่ลงทะเบียน (สถานะ active) ในภาคเรียน ${escapeHtml(term)}</td></tr>`;
+        return;
       }
+
+      tbody.innerHTML = enrolledSubjects.map(sbjName => {
+        const tasks = globalAssignments.filter(a =>
+          normalizeTerm(a.term) === term &&
+          String(a.subject || '').trim() === sbjName &&
+          (!a.classGroup || a.classGroup === 'ทุกชั้น' || String(a.classGroup || '').trim() === String(student.classGroup || '').trim())
+        );
+
+        let maxScoreSum = 0;
+        let earnedSum = 0;
+
+        tasks.forEach(t => {
+          maxScoreSum += Number(t.score || 0);
+          const eff = findEffectiveSubmissionForStudent(student, t, term);
+          const sub = eff.submission;
+          if (sub && sub.status !== 'ส่งงานผิด' && sub.score !== '' && sub.score !== null && sub.score !== undefined && !isNaN(Number(sub.score))) {
+            earnedSum += Number(sub.score);
+          }
+        });
+
+        const pct = maxScoreSum > 0 ? ((earnedSum / maxScoreSum) * 100) : 0;
+        const grade = getGradeFromPercent(pct);
+
+        return `
+          <tr>
+            <td class="fw-bold">${escapeHtml(sbjName)}</td>
+            <td class="text-center">${tasks.length}</td>
+            <td class="text-center fw-bold text-primary">${earnedSum}</td>
+            <td class="text-center">${maxScoreSum}</td>
+            <td class="text-center">${pct.toFixed(1)}%</td>
+            <td class="text-center"><span class="badge bg-primary fs-6">${grade}</span></td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function switchStudentSubTab(tabName) {
       currentStudentSubTab = tabName;
       const btnTasks = document.getElementById('btn-std-tab-tasks');
-      const btnMat = document.getElementById('btn-std-tab-materials');
-      const tasksDiv = document.getElementById('student-tasks-container');
-      const matDiv = document.getElementById('student-materials-container');
+      const btnMats = document.getElementById('btn-std-tab-materials');
+      const tasksBox = document.getElementById('student-tasks-container');
+      const matsBox = document.getElementById('student-materials-container');
 
       if (tabName === 'tasks') {
-        btnTasks.classList.add('active');
-        btnMat.classList.remove('active');
-        tasksDiv.style.display = 'block';
-        matDiv.style.display = 'none';
+        btnTasks?.classList.add('active');
+        btnMats?.classList.remove('active');
+        if (tasksBox) tasksBox.style.display = 'block';
+        if (matsBox) matsBox.style.display = 'none';
       } else {
-        btnMat.classList.add('active');
-        btnTasks.classList.remove('active');
-        tasksDiv.style.display = 'none';
-        matDiv.style.display = 'block';
+        btnMats?.classList.add('active');
+        btnTasks?.classList.remove('active');
+        if (tasksBox) tasksBox.style.display = 'none';
+        if (matsBox) matsBox.style.display = 'block';
+        renderStudentMaterialsList();
       }
     }
 
     function filterStudentTasksBySubject() {
       const container = document.getElementById('student-tasks-container');
-      if (!loggedInStudent || !container) return;
-
-      const term = getCurrentTerm();
-      const sbjFilter = document.getElementById('student-subject-filter').value;
-      const stdClass = String(loggedInStudent.classGroup || '').trim();
-      const stdCode = normalizeCode(loggedInStudent.studentCode);
-      const allowedSubjects = new Set(getStudentActiveEnrolledSubjects(loggedInStudent, term));
-
-      const tasks = (globalAssignments || []).filter(a => {
-        const sbjName = String(a.subject || '').trim();
-        return normalizeTerm(a.term) === term &&
-          allowedSubjects.has(sbjName) &&
-          (!a.classGroup || a.classGroup === 'ทุกชั้น' || String(a.classGroup).trim() === stdClass) &&
-          (!sbjFilter || sbjName === sbjFilter);
-      });
-
-      if (tasks.length === 0) {
-        container.innerHTML = `<p class="text-center text-muted py-4">ไม่มีภาระงานในรายวิชาที่ลงทะเบียนและเปิดสอน (active) ในภาคเรียน ${escapeHtml(term)}</p>`;
+      if (!container) return;
+      if (!loggedInStudent) {
+        container.innerHTML = '<p class="text-center text-muted py-4">กรุณาระบุห้องและกรอกเลขประจำตัวนักเรียนเพื่อค้นหารายการงานที่ได้รับมอบหมาย</p>';
         return;
       }
 
-      container.innerHTML = tasks.map(asn => {
-        const ownSub = (globalSubmissions || []).find(s => normalizeCode(s.studentCode) === stdCode && String(s.assignmentId) === String(asn.id));
-        const grpInfo = getGroupSubmissionInfo(asn, loggedInStudent, term);
-        const effectiveSub = ownSub || grpInfo.sharedSub;
+      const term = getCurrentTerm();
+      const sName = String(loggedInStudent.name || '').trim();
+      const sClass = String(loggedInStudent.classGroup || '').trim();
+      const selectedSubject = document.getElementById('student-subject-filter')?.value || '';
 
-        const safeAsnId = String(asn.id).replace(/[^a-zA-Z0-9_-]/g, '_');
-        const inputId = `sub_link_${safeAsnId}`;
-        const previewBoxId = `sub_draft_preview_${safeAsnId}`;
-        const existingLink = effectiveSub ? (effectiveSub.link || '') : '';
-        const statusText = effectiveSub ? (effectiveSub.status || 'ส่งแล้ว') : 'ยังไม่ส่ง';
-        const badgeClass = statusText === 'ตรวจแล้ว'
-          ? 'bg-success'
-          : (statusText === 'ส่งงานผิด' ? 'bg-danger' : (effectiveSub ? 'bg-info text-dark' : 'bg-secondary'));
-        const scoreInfo = (effectiveSub && effectiveSub.score !== '' && effectiveSub.score !== null && effectiveSub.score !== undefined && !isNaN(Number(effectiveSub.score)))
-          ? `<span class="badge bg-primary fs-6 ms-2">คะแนน: ${Number(effectiveSub.score)} / ${Number(asn.score || 0)}</span>`
-          : `<span class="badge bg-light text-dark border ms-2">คะแนนเต็ม ${Number(asn.score || 0)}</span>`;
+      const activeSubjectsInTerm = getSubjectsForTerm(term)
+        .filter(s => String(s.status || '').trim().toLowerCase() === 'active')
+        .map(s => String(s.name || '').trim());
 
-        const workTypeBadge = asn.workType === 'group'
-          ? '<span class="badge bg-info text-dark ms-1"><i class="bi bi-people-fill me-1"></i>งานกลุ่ม</span>'
-          : '<span class="badge bg-secondary-subtle text-dark border ms-1"><i class="bi bi-person-fill me-1"></i>งานเดี่ยว</span>';
+      const enrolledSubjects = globalEnrollments
+        .filter(e =>
+          normalizeTerm(e.term) === term &&
+          String(e.studentName || '').trim() === sName &&
+          (!sClass || String(e.classGroup || '').trim() === sClass)
+        )
+        .map(e => String(e.subjectName || '').trim())
+        .filter(sbjName => activeSubjectsInTerm.includes(sbjName));
 
-        const closedByDue = isSubmissionClosedByDueDate(asn);
-        const groupLocked = grpInfo.isGroupTask && grpInfo.lockedForCurrentStudent;
-        const isLocked = closedByDue || groupLocked;
+      const allowedSubjects = selectedSubject
+        ? enrolledSubjects.filter(sbj => sbj === selectedSubject)
+        : enrolledSubjects;
 
-        const dueBadge = closedByDue
-          ? '<span class="badge bg-danger ms-1"><i class="bi bi-lock-fill me-1"></i>เลยกำหนดส่งแล้ว (ปิดรับส่ง)</span>'
-          : getAssignmentDueBadgeHtml(asn, effectiveSub);
+      const myTasks = globalAssignments.filter(a =>
+        normalizeTerm(a.term) === term &&
+        allowedSubjects.includes(String(a.subject || '').trim()) &&
+        (!a.classGroup || a.classGroup === 'ทุกชั้น' || String(a.classGroup || '').trim() === sClass)
+      );
 
-        const groupLockBadge = groupLocked
-          ? '<span class="badge bg-success-subtle text-success border border-success ms-1"><i class="bi bi-lock-fill me-1"></i>เพื่อนในกลุ่มส่งแล้ว</span>'
+      if (myTasks.length === 0) {
+        container.innerHTML = `<div class="alert alert-info text-center">ไม่พบรายการภาระงานในภาคเรียน ${escapeHtml(term)} สำหรับรายวิชาที่เลือก</div>`;
+        return;
+      }
+
+      container.innerHTML = myTasks.map((task, idx) => {
+        const eff = findEffectiveSubmissionForStudent(loggedInStudent, task, term);
+        const sub = eff.submission;
+        const safeTaskId = escapeHtml(task.id);
+        const isClosed = isSubmissionClosedByDueDate(task);
+        const isPastDue = isAssignmentPastDue(task.date);
+
+        let statusBadge = '<span class="badge bg-secondary badge-status">ยังไม่ส่งงาน</span>';
+        let scoreInfo = `<span class="text-muted">คะแนนเต็ม: <strong>${Number(task.score || 0)}</strong> คะแนน</span>`;
+        let commentHtml = '';
+        let existingLinkVal = '';
+        let previewHtml = '';
+
+        if (sub) {
+          existingLinkVal = sub.link || '';
+          if (sub.link) {
+            previewHtml = `
+              <div class="mt-3">
+                <div class="small fw-bold text-primary mb-1"><i class="bi bi-display me-1"></i> ตัวอย่างผลงานที่ส่งแล้ว:</div>
+                ${buildInlineSubmissionViewerHtml(sub.link, `std_task_prev_${idx}_${safeTaskId}`, 720)}
+              </div>
+            `;
+          }
+
+          if (sub.status === 'ส่งงานผิด') {
+            statusBadge = '<span class="badge bg-danger badge-status">ส่งงานผิด (กรุณาแก้ไขและส่งใหม่)</span>';
+          } else if (sub.status === 'ตรวจแล้ว' || (sub.score !== '' && sub.score !== null && sub.score !== undefined)) {
+            statusBadge = '<span class="badge bg-success badge-status">ตรวจแล้ว</span>';
+            const scText = (sub.score !== '' && sub.score !== null && sub.score !== undefined) ? `${sub.score} / ${Number(task.score || 0)}` : `- / ${Number(task.score || 0)}`;
+            scoreInfo = `<span class="text-success fw-bold fs-6">ได้คะแนน: ${escapeHtml(String(scText))}</span>`;
+          } else if (sub.link || sub.status === 'ส่งแล้ว') {
+            statusBadge = '<span class="badge bg-warning text-dark badge-status">ส่งแล้ว (รอตรวจ)</span>';
+          }
+
+          if (sub.comment) {
+            commentHtml = `<div class="alert alert-light border mt-2 mb-0 py-2 small"><strong>ข้อเสนอแนะจากครู:</strong> ${escapeHtml(sub.comment)}</div>`;
+          }
+        }
+
+        const groupBadge = task.workType === 'group'
+          ? `<span class="badge bg-info text-dark ms-1">งานกลุ่ม${eff.groupName ? ' (' + escapeHtml(eff.groupName) + ')' : ''}</span>`
+          : '<span class="badge bg-light text-dark border ms-1">งานเดี่ยว</span>';
+
+        const sharedNotice = eff.isSharedFromGroup
+          ? `<div class="alert alert-info py-2 small mt-2 mb-0"><i class="bi bi-people-fill me-1"></i> งานกลุ่มนี้ส่งแล้วโดย <strong>${escapeHtml(eff.submittedByName)}</strong></div>`
           : '';
 
-        const closedAlertHtml = closedByDue
-          ? `<div class="alert alert-danger py-2 px-3 small mb-2">
-               <i class="bi bi-lock-fill me-1"></i>
-               <strong>ปิดการส่งงานแล้ว</strong> เนื่องจากเลยกำหนดส่ง (${escapeHtml(formatDateDisplay(asn.date))}) หากต้องการส่งงาน ต้องรอครูผู้สอนเปิดให้ส่งงานใหม่ครับ
-             </div>`
+        const taskRefLink = task.link
+          ? `<div class="mt-2"><a href="${escapeHtml(task.link)}" target="_blank" class="btn btn-sm btn-outline-info"><i class="bi bi-link-45deg me-1"></i> เปิดใบงาน / คำสั่งงาน</a></div>`
           : '';
 
-        const groupLockedAlert = (!closedByDue && groupLocked)
-          ? `<div class="alert alert-success py-2 px-3 small mb-2">
-               <i class="bi bi-check-circle-fill me-1"></i>
-               งานกลุ่มนี้ถูกส่งเรียบร้อยแล้วโดย <strong>${escapeHtml((grpInfo.submittedByStudent && grpInfo.submittedByStudent.name) || 'สมาชิกในกลุ่ม')}</strong> จึงล็อกไม่ให้ส่งซ้ำครับ (หากต้องการแก้ไข ให้รอครูสั่ง "ส่งงานผิด")
-             </div>`
-          : '';
-
-        const previewBlock = existingLink
-          ? buildInlineSubmissionViewerHtml(existingLink, `std_sub_${stdCode}_${safeAsnId}`, 360)
-          : '';
-
-        return `
-          <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm ${closedByDue ? 'border-danger' : ''}">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-              <div>
-                <span class="badge bg-primary-subtle text-primary border me-1">${escapeHtml(asn.subject)}</span>
-                ${workTypeBadge}
-                <span class="badge ${badgeClass} badge-status ms-1">${escapeHtml(statusText)}</span>
-                ${groupLockBadge}
-                ${dueBadge}
-                ${scoreInfo}
-                <h6 class="fw-bold mt-2 mb-1">${escapeHtml(asn.title)}</h6>
-                ${asn.desc ? `<p class="text-muted small mb-1">${escapeHtml(asn.desc)}</p>` : ''}
-                <div class="small ${isAssignmentPastDue(asn.date) ? 'text-danger fw-bold' : 'text-muted'}">
-                  <i class="bi bi-calendar-event me-1"></i> กำหนดส่ง: ${escapeHtml(formatDateDisplay(asn.date))}
-                </div>
+        let submitControlsHtml = '';
+        if (isClosed) {
+          submitControlsHtml = `
+            <div class="alert alert-danger py-2 small mt-3 mb-0">
+              <i class="bi bi-lock-fill me-1"></i> <strong>เลยกำหนดส่งแล้ว</strong> ระบบปิดรับส่งงานชั่วคราวจนกว่าครูผู้สอนจะเปิดให้ส่งงานใหม่ครับ
+            </div>
+          `;
+        } else if (task.workType === 'group' && eff.isSharedFromGroup && (!sub || sub.status !== 'ส่งงานผิด')) {
+          submitControlsHtml = `
+            <div class="alert alert-secondary py-2 small mt-3 mb-0">
+              <i class="bi bi-check2-circle me-1"></i> สมาชิกในกลุ่มส่งงานเรียบร้อยแล้ว ไม่จำเป็นต้องส่งซ้ำครับ
+            </div>
+          `;
+        } else {
+          const reopenNotice = isPastDue
+            ? `<div class="small text-success fw-bold mb-1"><i class="bi bi-unlock-fill me-1"></i> ครูเปิดให้ส่งงานใหม่แล้ว สามารถส่งลิงก์ผลงานได้เลยครับ</div>`
+            : '';
+          submitControlsHtml = `
+            <div class="mt-3 pt-3 border-top">
+              ${reopenNotice}
+              <label class="form-label small fw-bold mb-1">ลิงก์ผลงาน (Google Drive / Canva / ลิงก์อื่นๆ — วางหลายลิงก์ขึ้นบรรทัดใหม่ได้):</label>
+              <div class="input-group">
+                <input type="text" id="submit-link-${safeTaskId}" class="form-control" value="${escapeHtml(existingLinkVal)}" placeholder="https://drive.google.com/... หรือ https://www.canva.com/...">
+                <button type="button" class="btn btn-primary fw-bold" onclick="submitStudentAssignment('${safeTaskId}')">
+                  <i class="bi bi-send me-1"></i> ${sub && sub.link ? 'อัปเดตงานส่ง' : 'ส่งงาน'}
+                </button>
               </div>
             </div>
-            ${closedAlertHtml}
-            ${groupLockedAlert}
-            ${(effectiveSub && effectiveSub.comment) ? `<div class="alert alert-warning py-2 px-3 small mb-2"><strong>ข้อเสนอแนะจากครู:</strong> ${escapeHtml(effectiveSub.comment)}</div>` : ''}
-            <div class="input-group mt-2">
-              <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
-              <input type="text" id="${escapeHtml(inputId)}" class="form-control" value="${escapeHtml(existingLink)}"
-                ${isLocked ? 'disabled readonly' : ''}
-                placeholder="${closedByDue ? 'ปิดการส่งงานเนื่องจากเลยกำหนด...' : 'วางลิงก์ผลงาน (Canva, Google Drive ฯลฯ)...'}"
-                onkeydown="if(event.key==='Enter'){ event.preventDefault(); previewStudentDraftLink('${escapeHtml(inputId)}', '${escapeHtml(previewBoxId)}', 'draft_${escapeHtml(stdCode)}_${escapeHtml(safeAsnId)}'); }">
-              <button type="button" class="btn btn-outline-info text-dark fw-bold"
-                onclick="previewStudentDraftLink('${escapeHtml(inputId)}', '${escapeHtml(previewBoxId)}', 'draft_${escapeHtml(stdCode)}_${escapeHtml(safeAsnId)}')">
-                <i class="bi bi-eye me-1"></i> ตรวจลิงก์
-              </button>
-              <button type="button" class="btn ${isLocked ? 'btn-secondary' : 'btn-primary'} fw-bold px-3"
-                ${isLocked ? 'disabled' : ''}
-                onclick="submitStudentAssignment('${escapeHtml(asn.id)}', '${escapeHtml(inputId)}')">
-                <i class="bi bi-${isLocked ? 'lock-fill' : 'send'} me-1"></i> ${closedByDue ? 'ปิดรับส่งแล้ว' : (groupLocked ? 'ส่งแล้ว (ล็อก)' : 'ส่งงาน')}
-              </button>
+          `;
+        }
+
+        return `
+          <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div>
+                <span class="badge bg-primary-subtle text-primary border me-1">${escapeHtml(task.subject)}</span>
+                ${groupBadge}
+                <h6 class="fw-bold mt-2 mb-1">${escapeHtml(task.title)}</h6>
+                ${task.desc ? `<p class="text-muted small mb-1">${escapeHtml(task.desc)}</p>` : ''}
+                <div class="small text-muted">กำหนดส่ง: <strong>${escapeHtml(formatDateDisplay(task.date))}</strong></div>
+                ${taskRefLink}
+              </div>
+              <div class="text-end">
+                ${statusBadge}
+                <div class="mt-1 small">${scoreInfo}</div>
+              </div>
             </div>
-            <div class="form-text ${isLocked ? 'text-muted' : 'text-danger'} fw-semibold mt-1" style="font-size: 0.9rem;">
-              <i class="bi bi-exclamation-circle me-1"></i> ${closedByDue ? 'งานเลยกำหนดส่งแล้ว หากต้องการส่งงานให้รอครูเปิดรับส่งใหม่' : (groupLocked ? 'งานกลุ่มนี้กระจายการส่งให้สมาชิกครบทุกคนในกลุ่มแล้ว และปิดการส่งซ้ำอัตโนมัติ' : 'ก่อนกดส่งงาน ให้ลองดูในกรอบด้านล่างว่าขึ้นภาพงานของตนเองไหม ถ้าขึ้นว่าไม่มีสิทธิ์หรือหน้าว่าง แปลว่ายังไม่ได้เปิดสิทธิ์แชร์')}
-            </div>
-            <div id="${escapeHtml(previewBoxId)}" class="mt-3">${previewBlock}</div>
+            ${sharedNotice}
+            ${commentHtml}
+            ${previewHtml}
+            ${submitControlsHtml}
           </div>
         `;
       }).join('');
@@ -3828,214 +3888,208 @@
       hydrateAsyncCanvaLinks(container);
     }
 
-    function previewStudentDraftLink(inputId, previewBoxId, framePrefix) {
-      const inputEl = document.getElementById(inputId);
-      const boxEl = document.getElementById(previewBoxId);
-      if (!inputEl || !boxEl) return;
-
-      const rawLink = inputEl.value.trim();
-      if (!rawLink) {
-        alert('กรุณาวางลิงก์ผลงานก่อนกดตรวจลิงก์ครับ');
-        inputEl.focus();
-        return;
-      }
-
-      boxEl.innerHTML = buildInlineSubmissionViewerHtml(rawLink, framePrefix, 360);
-      hydrateAsyncCanvaLinks(boxEl);
-      boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    async function submitStudentAssignment(assignmentId, inputId) {
-      if (!loggedInStudent) return;
-      const linkVal = document.getElementById(inputId)?.value.trim() || '';
-      if (!linkVal) { alert('กรุณาวางลิงก์ผลงานก่อนกดส่งงาน'); return; }
-
+    async function submitStudentAssignment(assignmentId) {
+      if (!loggedInStudent) { alert('กรุณาเข้าสู่ระบบนักเรียนก่อนส่งงานครับ'); return; }
       const term = getCurrentTerm();
-      const asn = (globalAssignments || []).find(a => String(a.id) === String(assignmentId));
-
-      if (!asn) {
-        alert('ไม่พบข้อมูลภาระงาน');
+      const targetAsn = globalAssignments.find(a => String(a.id || '').trim() === String(assignmentId || '').trim());
+      if (targetAsn && isSubmissionClosedByDueDate(targetAsn)) {
+        alert('เลยกำหนดส่งงานแล้ว ระบบปิดรับส่งงานชั่วคราวจนกว่าครูจะเปิดให้ส่งงานใหม่ครับ');
+        filterStudentTasksBySubject();
         return;
       }
 
-      if (isSubmissionClosedByDueDate(asn)) {
-        alert(`งาน "${asn.title}" เลยกำหนดส่ง (${formatDateDisplay(asn.date)}) และปิดรับส่งแล้วครับ ต้องรอครูผู้สอนเปิดให้ส่งงานใหม่ก่อนจึงจะส่งได้`);
-        renderStudentDashboardAfterLogin(loggedInStudent);
-        return;
-      }
+      const inputEl = document.getElementById(`submit-link-${assignmentId}`);
+      const linkUrl = inputEl ? inputEl.value.trim() : '';
+      if (!linkUrl) { alert('กรุณาวางลิงก์ผลงานก่อนกดส่งงานครับ'); return; }
 
-      if (asn.workType === 'group') {
-        const grpInfo = getGroupSubmissionInfo(asn, loggedInStudent, term);
-        if (grpInfo.lockedForCurrentStudent) {
-          alert(`งานกลุ่มนี้ถูกส่งแล้วโดย "${(grpInfo.submittedByStudent && grpInfo.submittedByStudent.name) || 'เพื่อนในกลุ่ม'}" จึงไม่สามารถส่งซ้ำได้ครับ`);
-          return;
-        }
-      }
-
-      const code = normalizeCode(loggedInStudent.studentCode);
+      const sCode = normalizeCode(loggedInStudent.studentCode);
       const prevSubs = [...globalSubmissions];
-      let groupMembersToSync = [loggedInStudent];
 
-      if (asn.workType === 'group') {
-        groupMembersToSync = applyGroupSubmissionPropagation(asn, loggedInStudent, linkVal, term);
-      } else {
-        const idx = globalSubmissions.findIndex(s => normalizeCode(s.studentCode) === code && String(s.assignmentId) === String(assignmentId));
-        const subObj = {
-          id: idx !== -1 ? globalSubmissions[idx].id : ('SUB_' + Date.now()),
-          studentCode: code,
-          assignmentId: String(assignmentId),
-          score: idx !== -1 ? globalSubmissions[idx].score : '',
-          link: linkVal,
-          comment: idx !== -1 ? globalSubmissions[idx].comment : '',
-          status: 'ส่งแล้ว',
-          submittedAt: 'กำลังส่ง'
-        };
-        if (idx !== -1) globalSubmissions[idx] = subObj;
-        else globalSubmissions.push(subObj);
-      }
+      const idx = globalSubmissions.findIndex(s =>
+        normalizeCode(s.studentCode) === sCode &&
+        String(s.assignmentId || '').trim() === String(assignmentId || '').trim()
+      );
+      const subObj = {
+        id: idx !== -1 ? globalSubmissions[idx].id : ('SUB_' + Date.now()),
+        studentCode: sCode,
+        assignmentId: String(assignmentId),
+        score: idx !== -1 ? globalSubmissions[idx].score : '',
+        link: linkUrl,
+        comment: idx !== -1 ? globalSubmissions[idx].comment : '',
+        status: 'ส่งแล้ว',
+        submittedAt: 'กำลังบันทึก'
+      };
+      if (idx !== -1) globalSubmissions[idx] = subObj;
+      else globalSubmissions.push(subObj);
 
       saveDataCache();
-      renderStudentDashboardAfterLogin(loggedInStudent);
+      renderStudentScoreSummaryCard(loggedInStudent, getSubjectsForTerm(term).filter(s => s.status === 'active').map(s => s.name), term);
+      filterStudentTasksBySubject();
 
       try {
-        if (asn.workType === 'group' && groupMembersToSync.length > 1) {
-          for (const member of groupMembersToSync) {
-            const mCode = normalizeCode(member.studentCode);
-            if (mCode) {
-              await runServer('submitStudentWork', [mCode, assignmentId, linkVal]);
-            }
-          }
-          alert(`ส่งงานกลุ่มเรียบร้อยแล้ว และกระจายการส่งให้สมาชิกครบ ${groupMembersToSync.length} คนในกลุ่ม`);
-        } else {
-          const res = await runServer('submitStudentWork', [code, assignmentId, linkVal]);
-          alert(res.message || 'ส่งงานเรียบร้อยแล้ว');
+        const res = await runServer('submitStudentWork', [sCode, assignmentId, linkUrl]);
+        if (res && res.success === false) {
+          globalSubmissions = prevSubs;
+          saveDataCache();
+          filterStudentTasksBySubject();
+          alert(res.message || 'ไม่สามารถส่งงานได้');
+          return;
         }
-        globalSubmissions = await runServer('getSubmissionsData', []);
-        saveDataCache();
-        renderStudentDashboardAfterLogin(loggedInStudent);
+        alert((res && res.message) || 'ส่งงานเรียบร้อยแล้วครับ');
       } catch (err) {
         globalSubmissions = prevSubs;
         saveDataCache();
-        renderStudentDashboardAfterLogin(loggedInStudent);
-        alert('ส่งงานไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        filterStudentTasksBySubject();
+        alert('ส่งงานไม่สำเร็จ: ' + err.message);
       }
     }
 
     function renderStudentMaterialsList() {
       const container = document.getElementById('student-materials-container');
-      if (!loggedInStudent || !container) return;
-
-      const term = getCurrentTerm();
-      const sbjFilter = document.getElementById('student-subject-filter').value;
-      const stdClass = String(loggedInStudent.classGroup || '').trim();
-      const allowedSubjects = new Set(getStudentActiveEnrolledSubjects(loggedInStudent, term));
-
-      const mats = (globalMaterials || []).filter(m => {
-        const sbjName = String(m.subjectName || '').trim();
-        return normalizeTerm(m.term) === term &&
-          allowedSubjects.has(sbjName) &&
-          (!m.classGroup || m.classGroup === 'ทุกชั้น' || String(m.classGroup).trim() === stdClass) &&
-          (!sbjFilter || sbjName === sbjFilter);
-      });
-
-      if (mats.length === 0) {
-        container.innerHTML = `<p class="text-center text-muted py-4">ไม่มีใบความรู้ในรายวิชาที่ลงทะเบียนและเปิดสอน (active) ในภาคเรียน ${escapeHtml(term)}</p>`;
+      if (!container) return;
+      if (!loggedInStudent) {
+        container.innerHTML = '<p class="text-center text-muted py-4">กรุณาเข้าสู่ระบบเพื่อดูใบความรู้ประจำวิชา</p>';
         return;
       }
 
-      container.innerHTML = mats.map(m => `
-        <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div>
-              <span class="badge bg-info text-dark me-1">${escapeHtml(m.subjectName)}</span>
-              <h6 class="fw-bold mt-1 mb-1">${escapeHtml(m.title)}</h6>
-              ${m.description ? `<p class="text-muted small mb-0">${escapeHtml(m.description)}</p>` : ''}
-            </div>
-            ${m.link ? `<a href="${escapeHtml(m.link)}" target="_blank" class="btn btn-sm btn-outline-primary fw-bold"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดใบความรู้</a>` : ''}
-          </div>
-        </div>
-      `).join('');
-    }
-
-    async function toggleStudentAttendanceCard() {
-      const card = document.getElementById('student-attendance-card');
-      if (!loggedInStudent || !card) return;
-      if (card.style.display === 'block') { card.style.display = 'none'; return; }
-
-      const code = normalizeCode(loggedInStudent.studentCode);
       const term = getCurrentTerm();
-      const cacheKey = `std_att_${term}_${loggedInStudent.classGroup}_${code}`;
+      const sName = String(loggedInStudent.name || '').trim();
+      const sClass = String(loggedInStudent.classGroup || '').trim();
+      const selectedSubject = document.getElementById('student-subject-filter')?.value || '';
 
-      let cached = null;
-      try {
-        const raw = localStorage.getItem(cacheKey);
-        if (raw) cached = JSON.parse(raw);
-      } catch (e) {}
+      const activeSubjectsInTerm = getSubjectsForTerm(term)
+        .filter(s => String(s.status || '').trim().toLowerCase() === 'active')
+        .map(s => String(s.name || '').trim());
 
-      if (Array.isArray(cached)) {
-        currentStudentAttendance = cached;
-        card.style.display = 'block';
-        filterStudentAttendanceBySubject();
+      const enrolledSubjects = globalEnrollments
+        .filter(e =>
+          normalizeTerm(e.term) === term &&
+          String(e.studentName || '').trim() === sName &&
+          (!sClass || String(e.classGroup || '').trim() === sClass)
+        )
+        .map(e => String(e.subjectName || '').trim())
+        .filter(sbjName => activeSubjectsInTerm.includes(sbjName));
+
+      const allowedSubjects = selectedSubject
+        ? enrolledSubjects.filter(sbj => sbj === selectedSubject)
+        : enrolledSubjects;
+
+      const mats = globalMaterials.filter(m =>
+        normalizeTerm(m.term) === term &&
+        allowedSubjects.includes(String(m.subjectName || '').trim()) &&
+        (!m.classGroup || m.classGroup === 'ทุกชั้น' || String(m.classGroup || '').trim() === sClass)
+      );
+
+      if (mats.length === 0) {
+        container.innerHTML = `<div class="alert alert-info text-center">ไม่พบใบความรู้ในภาคเรียน ${escapeHtml(term)} สำหรับรายวิชาที่เลือก</div>`;
+        return;
       }
 
+      container.innerHTML = mats.map((m, idx) => {
+        const viewer = m.link
+          ? `<div class="mt-3">${buildInlineSubmissionViewerHtml(m.link, `std_mat_${idx}`, 740)}</div>`
+          : '';
+        return `
+          <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm">
+            <span class="badge bg-info text-dark mb-1">${escapeHtml(m.subjectName)}</span>
+            <h6 class="fw-bold mb-1">${escapeHtml(m.title)}</h6>
+            ${m.description ? `<p class="text-muted small mb-1">${escapeHtml(m.description)}</p>` : ''}
+            ${viewer}
+          </div>
+        `;
+      }).join('');
+
+      hydrateAsyncCanvaLinks(container);
+    }
+
+    function toggleStudentAttendanceCard() {
+      const card = document.getElementById('student-attendance-card');
+      if (!card) return;
+      card.style.display = card.style.display === 'none' ? 'block' : 'none';
+      if (card.style.display === 'block' && loggedInStudent) {
+        loadStudentAttendanceHistory(loggedInStudent);
+      }
+    }
+
+    async function loadStudentAttendanceHistory(student) {
+      const term = getCurrentTerm();
+      const sCode = normalizeCode(student.studentCode);
+      const sClass = String(student.classGroup || '').trim();
+
       try {
-        const res = await runServer('getAttendanceData', [loggedInStudent.classGroup, '', '', term]);
-        const allClassAtt = (res && res.data) ? res.data : [];
-        currentStudentAttendance = allClassAtt.filter(r => normalizeCode(r.studentCode) === code);
-        try { localStorage.setItem(cacheKey, JSON.stringify(currentStudentAttendance)); } catch (e) {}
-        card.style.display = 'block';
+        const res = await runServer('getAttendanceData', [sClass, '', '', term]);
+        const allClassRows = (res && Array.isArray(res.data)) ? res.data : [];
+        currentStudentAttendance = allClassRows.filter(r => normalizeCode(r.studentCode) === sCode);
         filterStudentAttendanceBySubject();
       } catch (err) {
-        if (!Array.isArray(cached)) alert('โหลดข้อมูลเวลาเรียนไม่สำเร็จ: ' + err.message);
+        currentStudentAttendance = [];
+        filterStudentAttendanceBySubject();
       }
     }
 
     function filterStudentAttendanceBySubject() {
-      const term = getCurrentTerm();
-      const allowedSubjects = new Set(loggedInStudent ? getStudentActiveEnrolledSubjects(loggedInStudent, term) : []);
-      const sbj = document.getElementById('student-att-subject-filter')?.value || '';
-
-      const rows = (currentStudentAttendance || []).filter(r => {
-        const sbjName = String(r.subject || '').trim();
-        return (allowedSubjects.size === 0 || allowedSubjects.has(sbjName)) && (!sbj || sbjName === sbj);
-      });
-
-      let present = 0, late = 0, leave = 0, absent = 0;
-      rows.forEach(r => {
-        if (r.status === 'มา') present++;
-        else if (r.status === 'สาย') late++;
-        else if (r.status === 'ลา') leave++;
-        else if (r.status === 'ขาด') absent++;
-      });
-
-      document.getElementById('stat-att-present').textContent = present;
-      document.getElementById('stat-att-late').textContent = late;
-      document.getElementById('stat-att-leave').textContent = leave;
-      document.getElementById('stat-att-absent').textContent = absent;
-
-      const total = rows.length;
-      const pct = total > 0 ? (((present + late + leave) / total) * 100).toFixed(1) : '100.0';
-      const badge = document.getElementById('student-att-percent-badge');
-      badge.textContent = `เวลาเรียน: ${pct}%`;
-      badge.className = `badge fs-6 ${parseFloat(pct) >= 80 ? 'bg-success' : 'bg-danger'}`;
-
       const tbody = document.getElementById('tbl-student-attendance-history');
-      if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3 no-sticky-first">ยังไม่มีประวัติการเช็กชื่อ</td></tr>';
-      } else {
-        tbody.innerHTML = rows.map(r => {
-          const stBadge = r.status === 'มา' ? 'bg-success'
-            : (r.status === 'สาย' ? 'bg-warning text-dark'
-            : (r.status === 'ลา' ? 'bg-info text-dark' : 'bg-danger'));
-          return `
-            <tr>
-              <td>${escapeHtml(formatDateDisplay(r.date))}</td>
-              <td>${escapeHtml(r.subject)}</td>
-              <td class="text-center"><span class="badge ${stBadge}">${escapeHtml(r.status)}</span></td>
-            </tr>
-          `;
-        }).join('');
+      if (!tbody) return;
+
+      const term = getCurrentTerm();
+      const selectedSbj = document.getElementById('student-att-subject-filter')?.value || '';
+      const sName = String(loggedInStudent ? loggedInStudent.name : '').trim();
+      const sClass = String(loggedInStudent ? loggedInStudent.classGroup : '').trim();
+
+      const activeSubjectsInTerm = getSubjectsForTerm(term)
+        .filter(s => String(s.status || '').trim().toLowerCase() === 'active')
+        .map(s => String(s.name || '').trim());
+
+      const enrolledSubjects = globalEnrollments
+        .filter(e =>
+          normalizeTerm(e.term) === term &&
+          String(e.studentName || '').trim() === sName &&
+          (!sClass || String(e.classGroup || '').trim() === sClass)
+        )
+        .map(e => String(e.subjectName || '').trim())
+        .filter(sbjName => activeSubjectsInTerm.includes(sbjName));
+
+      const rows = currentStudentAttendance.filter(r => {
+        const rSbj = String(r.subject || '').trim();
+        if (!enrolledSubjects.includes(rSbj)) return false;
+        if (selectedSbj && rSbj !== selectedSbj) return false;
+        return true;
+      }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+      let p = 0, l = 0, v = 0, a = 0;
+      rows.forEach(r => {
+        if (r.status === 'มา') p++;
+        else if (r.status === 'สาย') l++;
+        else if (r.status === 'ลา') v++;
+        else if (r.status === 'ขาด') a++;
+      });
+
+      document.getElementById('stat-att-present').textContent = p;
+      document.getElementById('stat-att-late').textContent = l;
+      document.getElementById('stat-att-leave').textContent = v;
+      document.getElementById('stat-att-absent').textContent = a;
+
+      const total = p + l + v + a;
+      const pct = total > 0 ? (((p + l + v) / total) * 100) : 100;
+      const badge = document.getElementById('student-att-percent-badge');
+      if (badge) {
+        badge.textContent = `เวลาเรียน: ${pct.toFixed(1)}%`;
+        badge.className = `badge fs-6 ${pct >= 80 ? 'bg-success' : 'bg-danger'}`;
       }
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3 no-sticky-first">ยังไม่มีประวัติการเช็กชื่อในรายวิชาที่เลือก</td></tr>';
+        return;
+      }
+
+      const colorMap = { 'มา': 'bg-success', 'สาย': 'bg-warning text-dark', 'ลา': 'bg-info text-dark', 'ขาด': 'bg-danger' };
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${escapeHtml(formatDateDisplay(r.date))}</td>
+          <td>${escapeHtml(r.subject)}</td>
+          <td class="text-center"><span class="badge ${colorMap[r.status] || 'bg-secondary'}">${escapeHtml(r.status)}</span></td>
+        </tr>
+      `).join('');
     }
   </script>
 </body>
