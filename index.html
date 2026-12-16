@@ -1073,6 +1073,12 @@
               <input type="date" id="asn-date" class="form-control">
             </div>
           </div>
+          <div class="form-check form-switch mb-3 p-2 ps-5 bg-warning-subtle rounded border border-warning-subtle">
+            <input class="form-check-input" type="checkbox" id="asn-allow-late">
+            <label class="form-check-label fw-bold text-dark" for="asn-allow-late">
+              เปิดให้ส่งงานใหม่ / อนุญาตให้ส่งแม้เลยกำหนดส่งแล้ว
+            </label>
+          </div>
           <div class="mb-3">
             <label class="form-label fw-bold">ลิงก์ใบงาน / คำสั่งเพิ่มเติม (ถ้ามี)</label>
             <input type="url" id="asn-link" class="form-control" placeholder="https://...">
@@ -2531,6 +2537,12 @@
     }
 
     // --- Tab 5: Assignments ---
+    function isSubmissionClosedByDueDate(asn) {
+      if (!asn || !asn.date) return false;
+      if (asn.allowAfterDue === true || asn.allowAfterDue === 'true') return false;
+      return isAssignmentPastDue(asn.date);
+    }
+
     function renderAssignments() {
       const tbody = document.getElementById('tbl-assignments');
       if (!tbody) return;
@@ -2556,10 +2568,13 @@
         const typeBadge = a.workType === 'group'
           ? '<span class="badge bg-info text-dark">งานกลุ่ม</span>'
           : '<span class="badge bg-light text-dark border">งานเดี่ยว</span>';
+        const closedBadge = isSubmissionClosedByDueDate(a)
+          ? '<span class="badge bg-danger ms-1">ปิดรับส่งแล้ว</span>'
+          : (isAssignmentPastDue(a.date) ? '<span class="badge bg-success ms-1">เปิดส่งย้อนหลัง</span>' : '');
         return `
           <tr>
             <td>
-              <div class="fw-bold">${escapeHtml(a.title)}</div>
+              <div class="fw-bold">${escapeHtml(a.title)} ${closedBadge}</div>
               ${a.desc ? `<div class="small text-muted">${escapeHtml(a.desc)}</div>` : ''}
             </td>
             <td>${escapeHtml(a.subject)}</td>
@@ -2568,7 +2583,7 @@
             <td class="text-center fw-bold text-primary">${Number(a.score || 0)}</td>
             <td>${escapeHtml(formatDateDisplay(a.date))}</td>
             <td class="text-center">
-              <button class="btn btn-sm btn-outline-primary me-1" onclick="editAssignmentById('${safeId}')"><i class="bi bi-pencil-square"></i></button>
+              <button class="btn btn-sm btn-outline-primary me-1" onclick="editAssignmentById('${safeId}')" title="แก้ไข / เปิดส่งงานใหม่"><i class="bi bi-pencil-square"></i></button>
               <button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteAssignment('${safeId}')"><i class="bi bi-trash"></i></button>
             </td>
           </tr>
@@ -2588,6 +2603,7 @@
       document.getElementById('asn-type').value = asn ? (asn.workType || 'single') : 'single';
       document.getElementById('asn-score').value = asn ? Number(asn.score || 10) : 10;
       document.getElementById('asn-date').value = asn ? asn.date : '';
+      document.getElementById('asn-allow-late').checked = asn ? (asn.allowAfterDue === true || asn.allowAfterDue === 'true') : false;
       document.getElementById('asn-link').value = asn ? (asn.link || '') : '';
       document.getElementById('asn-desc').value = asn ? (asn.desc || '') : '';
       new bootstrap.Modal(document.getElementById('mdlAssignment')).show();
@@ -2606,6 +2622,7 @@
       const workType = document.getElementById('asn-type').value;
       const score = Number(document.getElementById('asn-score').value || 0);
       const date = document.getElementById('asn-date').value;
+      const allowAfterDue = !!document.getElementById('asn-allow-late')?.checked;
       const link = document.getElementById('asn-link').value.trim();
       const desc = document.getElementById('asn-desc').value.trim();
       const term = getCurrentTerm();
@@ -2614,20 +2631,22 @@
 
       const prevAsn = [...globalAssignments];
       const idx = globalAssignments.findIndex(a => String(a.id) === String(id));
-      const asnObj = { id: id || ('ASN_' + Date.now()), title, subject, classGroup, workType, score, date, link, desc, term };
+      const asnObj = { id: id || ('ASN_' + Date.now()), title, subject, classGroup, workType, score, date, allowAfterDue, link, desc, term };
       if (idx !== -1) globalAssignments[idx] = asnObj;
       else globalAssignments.push(asnObj);
 
       bootstrap.Modal.getInstance(document.getElementById('mdlAssignment'))?.hide();
       saveDataCache();
       renderAssignments();
+      if (loggedInStudent) renderStudentDashboardAfterLogin(loggedInStudent);
 
       try {
-        const serverList = await runServer('saveAssignment', [{ id, title, subject, classGroup, workType, score, date, link, desc, term }]);
+        const serverList = await runServer('saveAssignment', [{ id, title, subject, classGroup, workType, score, date, allowAfterDue, link, desc, term }]);
         if (Array.isArray(serverList)) {
           globalAssignments = serverList;
           saveDataCache();
           renderAssignments();
+          if (loggedInStudent) renderStudentDashboardAfterLogin(loggedInStudent);
         }
       } catch (err) {
         globalAssignments = prevAsn;
@@ -3732,23 +3751,26 @@
           ? '<span class="badge bg-info text-dark ms-1"><i class="bi bi-people-fill me-1"></i>งานกลุ่ม</span>'
           : '<span class="badge bg-secondary-subtle text-dark border ms-1"><i class="bi bi-person-fill me-1"></i>งานเดี่ยว</span>';
 
+        const closedByDue = isSubmissionClosedByDueDate(asn);
         const groupLocked = grpInfo.isGroupTask && grpInfo.lockedForCurrentStudent;
+        const isLocked = closedByDue || groupLocked;
+
+        const dueBadge = closedByDue
+          ? '<span class="badge bg-danger ms-1"><i class="bi bi-lock-fill me-1"></i>เลยกำหนดส่งแล้ว (ปิดรับส่ง)</span>'
+          : getAssignmentDueBadgeHtml(asn, effectiveSub);
+
         const groupLockBadge = groupLocked
           ? '<span class="badge bg-success-subtle text-success border border-success ms-1"><i class="bi bi-lock-fill me-1"></i>เพื่อนในกลุ่มส่งแล้ว</span>'
           : '';
 
-        const dueBadge = getAssignmentDueBadgeHtml(asn, effectiveSub);
-        const pastDue = isAssignmentPastDue(asn.date);
-        const cardBorderClass = pastDue ? 'border-danger-subtle' : '';
-
-        const groupInfoBanner = grpInfo.isGroupTask
-          ? `<div class="small text-muted mb-2">
-               <i class="bi bi-people me-1"></i> ${grpInfo.groupName ? `กลุ่ม: <strong>${escapeHtml(grpInfo.groupName)}</strong>` : 'งานกลุ่ม'}
-               ${grpInfo.members.length > 0 ? `(${grpInfo.members.length} คน: ${escapeHtml(grpInfo.members.map(m => m.name).join(', '))})` : ''}
+        const closedAlertHtml = closedByDue
+          ? `<div class="alert alert-danger py-2 px-3 small mb-2">
+               <i class="bi bi-lock-fill me-1"></i>
+               <strong>ปิดการส่งงานแล้ว</strong> เนื่องจากเลยกำหนดส่ง (${escapeHtml(formatDateDisplay(asn.date))}) หากต้องการส่งงาน ต้องรอครูผู้สอนเปิดให้ส่งงานใหม่ครับ
              </div>`
           : '';
 
-        const groupLockedAlert = groupLocked
+        const groupLockedAlert = (!closedByDue && groupLocked)
           ? `<div class="alert alert-success py-2 px-3 small mb-2">
                <i class="bi bi-check-circle-fill me-1"></i>
                งานกลุ่มนี้ถูกส่งเรียบร้อยแล้วโดย <strong>${escapeHtml((grpInfo.submittedByStudent && grpInfo.submittedByStudent.name) || 'สมาชิกในกลุ่ม')}</strong> จึงล็อกไม่ให้ส่งซ้ำครับ (หากต้องการแก้ไข ให้รอครูสั่ง "ส่งงานผิด")
@@ -3760,7 +3782,7 @@
           : '';
 
         return `
-          <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm ${cardBorderClass}">
+          <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm ${closedByDue ? 'border-danger' : ''}">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
               <div>
                 <span class="badge bg-primary-subtle text-primary border me-1">${escapeHtml(asn.subject)}</span>
@@ -3771,32 +3793,32 @@
                 ${scoreInfo}
                 <h6 class="fw-bold mt-2 mb-1">${escapeHtml(asn.title)}</h6>
                 ${asn.desc ? `<p class="text-muted small mb-1">${escapeHtml(asn.desc)}</p>` : ''}
-                <div class="small ${pastDue ? 'text-danger fw-bold' : 'text-muted'}">
+                <div class="small ${isAssignmentPastDue(asn.date) ? 'text-danger fw-bold' : 'text-muted'}">
                   <i class="bi bi-calendar-event me-1"></i> กำหนดส่ง: ${escapeHtml(formatDateDisplay(asn.date))}
                 </div>
               </div>
             </div>
-            ${groupInfoBanner}
+            ${closedAlertHtml}
             ${groupLockedAlert}
             ${(effectiveSub && effectiveSub.comment) ? `<div class="alert alert-warning py-2 px-3 small mb-2"><strong>ข้อเสนอแนะจากครู:</strong> ${escapeHtml(effectiveSub.comment)}</div>` : ''}
             <div class="input-group mt-2">
               <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
               <input type="text" id="${escapeHtml(inputId)}" class="form-control" value="${escapeHtml(existingLink)}"
-                ${groupLocked ? 'disabled readonly' : ''}
-                placeholder="วางลิงก์ผลงาน (Canva, Google Drive ฯลฯ)..."
+                ${isLocked ? 'disabled readonly' : ''}
+                placeholder="${closedByDue ? 'ปิดการส่งงานเนื่องจากเลยกำหนด...' : 'วางลิงก์ผลงาน (Canva, Google Drive ฯลฯ)...'}"
                 onkeydown="if(event.key==='Enter'){ event.preventDefault(); previewStudentDraftLink('${escapeHtml(inputId)}', '${escapeHtml(previewBoxId)}', 'draft_${escapeHtml(stdCode)}_${escapeHtml(safeAsnId)}'); }">
               <button type="button" class="btn btn-outline-info text-dark fw-bold"
                 onclick="previewStudentDraftLink('${escapeHtml(inputId)}', '${escapeHtml(previewBoxId)}', 'draft_${escapeHtml(stdCode)}_${escapeHtml(safeAsnId)}')">
                 <i class="bi bi-eye me-1"></i> ตรวจลิงก์
               </button>
-              <button type="button" class="btn ${groupLocked ? 'btn-secondary' : (pastDue ? 'btn-warning text-dark' : 'btn-primary')} fw-bold px-3"
-                ${groupLocked ? 'disabled' : ''}
+              <button type="button" class="btn ${isLocked ? 'btn-secondary' : 'btn-primary'} fw-bold px-3"
+                ${isLocked ? 'disabled' : ''}
                 onclick="submitStudentAssignment('${escapeHtml(asn.id)}', '${escapeHtml(inputId)}')">
-                <i class="bi bi-${groupLocked ? 'lock-fill' : 'send'} me-1"></i> ${groupLocked ? 'ส่งแล้ว (ล็อก)' : (pastDue ? 'ส่งงาน (เลยกำหนด)' : 'ส่งงาน')}
+                <i class="bi bi-${isLocked ? 'lock-fill' : 'send'} me-1"></i> ${closedByDue ? 'ปิดรับส่งแล้ว' : (groupLocked ? 'ส่งแล้ว (ล็อก)' : 'ส่งงาน')}
               </button>
             </div>
-            <div class="form-text ${groupLocked ? 'text-muted' : 'text-danger'} fw-semibold mt-1" style="font-size: 0.9rem;">
-              <i class="bi bi-exclamation-circle me-1"></i> ${groupLocked ? 'งานกลุ่มนี้กระจายการส่งให้สมาชิกครบทุกคนในกลุ่มแล้ว และปิดการส่งซ้ำอัตโนมัติ' : 'ก่อนกดส่งงาน ให้ลองดูในกรอบด้านล่างว่าขึ้นภาพงานของตนเองไหม ถ้าขึ้นว่าไม่มีสิทธิ์หรือหน้าว่าง แปลว่ายังไม่ได้เปิดสิทธิ์แชร์'}
+            <div class="form-text ${isLocked ? 'text-muted' : 'text-danger'} fw-semibold mt-1" style="font-size: 0.9rem;">
+              <i class="bi bi-exclamation-circle me-1"></i> ${closedByDue ? 'งานเลยกำหนดส่งแล้ว หากต้องการส่งงานให้รอครูเปิดรับส่งใหม่' : (groupLocked ? 'งานกลุ่มนี้กระจายการส่งให้สมาชิกครบทุกคนในกลุ่มแล้ว และปิดการส่งซ้ำอัตโนมัติ' : 'ก่อนกดส่งงาน ให้ลองดูในกรอบด้านล่างว่าขึ้นภาพงานของตนเองไหม ถ้าขึ้นว่าไม่มีสิทธิ์หรือหน้าว่าง แปลว่ายังไม่ได้เปิดสิทธิ์แชร์')}
             </div>
             <div id="${escapeHtml(previewBoxId)}" class="mt-3">${previewBlock}</div>
           </div>
@@ -3831,7 +3853,18 @@
       const term = getCurrentTerm();
       const asn = (globalAssignments || []).find(a => String(a.id) === String(assignmentId));
 
-      if (asn && asn.workType === 'group') {
+      if (!asn) {
+        alert('ไม่พบข้อมูลภาระงาน');
+        return;
+      }
+
+      if (isSubmissionClosedByDueDate(asn)) {
+        alert(`งาน "${asn.title}" เลยกำหนดส่ง (${formatDateDisplay(asn.date)}) และปิดรับส่งแล้วครับ ต้องรอครูผู้สอนเปิดให้ส่งงานใหม่ก่อนจึงจะส่งได้`);
+        renderStudentDashboardAfterLogin(loggedInStudent);
+        return;
+      }
+
+      if (asn.workType === 'group') {
         const grpInfo = getGroupSubmissionInfo(asn, loggedInStudent, term);
         if (grpInfo.lockedForCurrentStudent) {
           alert(`งานกลุ่มนี้ถูกส่งแล้วโดย "${(grpInfo.submittedByStudent && grpInfo.submittedByStudent.name) || 'เพื่อนในกลุ่ม'}" จึงไม่สามารถส่งซ้ำได้ครับ`);
@@ -3839,16 +3872,11 @@
         }
       }
 
-      if (asn && isAssignmentPastDue(asn.date)) {
-        const proceedLate = confirm(`งาน "${asn.title}" เลยกำหนดส่ง (${formatDateDisplay(asn.date)}) แล้ว ยืนยันต้องการส่งงานล่าช้าใช่หรือไม่?`);
-        if (!proceedLate) return;
-      }
-
       const code = normalizeCode(loggedInStudent.studentCode);
       const prevSubs = [...globalSubmissions];
       let groupMembersToSync = [loggedInStudent];
 
-      if (asn && asn.workType === 'group') {
+      if (asn.workType === 'group') {
         groupMembersToSync = applyGroupSubmissionPropagation(asn, loggedInStudent, linkVal, term);
       } else {
         const idx = globalSubmissions.findIndex(s => normalizeCode(s.studentCode) === code && String(s.assignmentId) === String(assignmentId));
@@ -3870,7 +3898,7 @@
       renderStudentDashboardAfterLogin(loggedInStudent);
 
       try {
-        if (asn && asn.workType === 'group' && groupMembersToSync.length > 1) {
+        if (asn.workType === 'group' && groupMembersToSync.length > 1) {
           for (const member of groupMembersToSync) {
             const mCode = normalizeCode(member.studentCode);
             if (mCode) {
