@@ -7,6 +7,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     html, body {
       width: 100%;
@@ -403,7 +404,7 @@
     <!-- ==================== TEACHER SECTION ==================== -->
     <div id="teacher-section" style="display: none;">
 
-      <!-- กล่องเข้าสู่ระบบครูผู้สอน -->
+      <!-- กล่องเข้าสู่ระบบครูผู้สอน (Supabase Auth) -->
       <div id="teacher-login" class="card p-4 mx-auto" style="max-width: 440px;">
         <div class="text-center mb-3">
           <i class="bi bi-shield-lock fs-1 text-primary"></i>
@@ -411,8 +412,12 @@
           <small class="text-muted">ภาคเรียนที่ <strong id="lbl-teacher-active-term">2/2569</strong></small>
         </div>
         <div class="mb-3">
-          <label class="form-label fw-bold">รหัสผ่านครูผู้สอน</label>
-          <input type="password" id="teacher-pass" class="form-control" placeholder="กรอกรหัสผ่าน..." onkeydown="if(event.key==='Enter') loginTeacher()">
+          <label class="form-label fw-bold">อีเมลครูผู้สอน</label>
+          <input type="email" id="teacher-email" class="form-control" value="krujeab1619@gmail.com" placeholder="krujeab1619@gmail.com">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">รหัสผ่าน</label>
+          <input type="password" id="teacher-pass" class="form-control" placeholder="กรอกรหัสผ่าน Supabase Auth..." onkeydown="if(event.key==='Enter') loginTeacher()">
         </div>
         <button type="button" id="btn-login-teacher" class="btn btn-primary w-100 fw-bold py-2" onclick="loginTeacher()">
           <i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบ
@@ -421,6 +426,15 @@
 
       <!-- แดชบอร์ดครูผู้สอน -->
       <div id="teacher-dashboard" style="display: none;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center bg-white px-3 py-2 rounded-3 shadow-sm mb-3 gap-2">
+          <div class="small text-muted">
+            <i class="bi bi-person-check-fill text-success me-1"></i> เข้าสู่ระบบครูแล้ว: <strong id="lbl-teacher-email" class="text-dark">-</strong>
+          </div>
+          <button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="logoutTeacher()">
+            <i class="bi bi-box-arrow-right me-1"></i> ออกจากระบบครู
+          </button>
+        </div>
+
         <ul class="nav nav-pills nav-pills-scrollable gap-2 mb-4 bg-white p-2 rounded-3 shadow-sm" id="teacher-pills" role="tablist">
           <li class="nav-item" role="presentation">
             <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-subjects" type="button" role="tab">
@@ -797,6 +811,7 @@
     </div>
     </div>
   </div>
+
   <!-- ==================== MODALS ==================== -->
 
   <!-- Modal 1: Subject -->
@@ -813,7 +828,7 @@
           <input type="hidden" id="sbj-old-term">
           <div class="mb-3">
             <label class="form-label fw-bold">ชื่อรายวิชา</label>
-            <input type="text" id="sbj-name" class="form-control" placeholder="เช่น ฟิสิกส์ 6 (ว33206), หุ่นยนต์และเครื่องกลไฟฟ้า (ว32210)">
+            <input type="text" id="sbj-name" class="form-control" placeholder="เช่น ฟิสิกส์6(ว33206), หุ่นยนต์และเครื่องกลไฟฟ้า(ว32210)">
           </div>
           <div class="row g-2 mb-3">
             <div class="col-md-6">
@@ -1171,13 +1186,17 @@
 
   <script>
     // =========================================================================
-    // PART A: CONFIGURATION, CACHE, TERM, VERTICAL VIEWER & TABS 1–5
+    // SUPABASE CONFIGURATION & DATA ADAPTER (แทนที่ GAS_WEB_APP_URL ทั้งระบบ)
     // =========================================================================
-    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxTHbfPS3kgnzBNH2HooKIug4luu4W2gQ2W-FaogaTgvWY5pVRx_GJAJhN0f4QjOWD5cQ/exec';
-    const CACHE_STORAGE_KEY = 'work_check_grade_cache_v1';
+    const SUPABASE_URL = 'https://ykeycgoeqhpyisisnfna.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_384k1xmgYJJNfhN4vSfDfg_LcZceZUD';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+    const CACHE_STORAGE_KEY = 'work_check_grade_supabase_cache_v1';
 
     let currentRole = 'student';
     let isTeacherLoggedIn = false;
+    let currentTeacherEmail = '';
     let currentTerm = '2/2569';
 
     let globalSubjects = [];
@@ -1196,6 +1215,461 @@
     let currentAttendanceSummaryMap = {};
     let activeAttendanceDetailContext = null;
 
+    // --- Row Mappers (Supabase snake_case <-> App camelCase) ---
+    function mapSubjectFromDb(r) {
+      return {
+        id: r.id,
+        name: r.name || '',
+        term: normalizeTerm(r.term || '2/2569'),
+        maxCapacity: Number(r.max_capacity ?? r.maxCapacity ?? 0),
+        status: r.status || 'active'
+      };
+    }
+
+    function mapStudentFromDb(r) {
+      return {
+        id: r.id,
+        studentCode: normalizeCode(r.student_code ?? r.studentCode ?? ''),
+        name: r.name || '',
+        gender: r.gender || '',
+        classGroup: r.class_group ?? r.classGroup ?? '',
+        studentPass: normalizeCode(r.student_pass ?? r.studentPass ?? r.student_code ?? ''),
+        studentGroup: r.student_group ?? r.studentGroup ?? '',
+        term: normalizeTerm(r.term || '2/2569')
+      };
+    }
+
+    function mapEnrollmentFromDb(r) {
+      return {
+        id: r.id,
+        studentCode: normalizeCode(r.student_code ?? r.studentCode ?? ''),
+        studentName: r.student_name ?? r.studentName ?? '',
+        classGroup: r.class_group ?? r.classGroup ?? '',
+        subjectName: r.subject_name ?? r.subjectName ?? '',
+        enrolledAt: r.enrolled_at ?? r.enrolledAt ?? '',
+        studentGroup: r.student_group ?? r.studentGroup ?? '',
+        term: normalizeTerm(r.term || '2/2569')
+      };
+    }
+
+    function mapMaterialFromDb(r) {
+      return {
+        id: r.id,
+        subjectName: r.subject_name ?? r.subject ?? r.subjectName ?? '',
+        classGroup: r.class_group ?? r.classGroup ?? 'ทุกชั้น',
+        title: r.title || '',
+        link: r.link ?? r.url ?? '',
+        description: r.description ?? r.desc ?? '',
+        createdAt: r.created_at ?? r.createdAt ?? '',
+        term: normalizeTerm(r.term || '2/2569')
+      };
+    }
+
+    function mapAssignmentFromDb(r) {
+      return {
+        id: r.id,
+        title: r.title || '',
+        subject: r.subject || '',
+        classGroup: r.class_group ?? r.classGroup ?? 'ทุกชั้น',
+        workType: r.work_type ?? r.workType ?? 'single',
+        score: Number(r.score ?? 0),
+        date: r.due_date ?? r.date ?? '',
+        allowAfterDue: Boolean(r.allow_after_due ?? r.allowAfterDue ?? false),
+        link: r.link || '',
+        desc: r.description ?? r.desc ?? '',
+        term: normalizeTerm(r.term || '2/2569')
+      };
+    }
+
+    function mapSubmissionFromDb(r) {
+      return {
+        id: r.submission_id ?? r.id ?? '',
+        studentCode: normalizeCode(r.student_code ?? r.studentCode ?? ''),
+        assignmentId: String(r.assignment_id ?? r.assignmentId ?? '').trim(),
+        score: (r.score === null || r.score === undefined) ? '' : r.score,
+        link: r.link || '',
+        comment: r.comment || '',
+        status: r.status || 'ส่งแล้ว',
+        submittedAt: r.submitted_at ?? r.submittedAt ?? ''
+      };
+    }
+
+    function mapAttendanceFromDb(r) {
+      return {
+        attendanceId: r.attendance_id ?? r.id ?? '',
+        date: r.check_date ?? r.date ?? '',
+        studentCode: normalizeCode(r.student_code ?? r.studentCode ?? ''),
+        classGroup: r.class_group ?? r.classGroup ?? '',
+        subject: r.subject || '',
+        status: r.status || 'มา',
+        recordedAt: r.recorded_at ?? r.recordedAt ?? '',
+        term: normalizeTerm(r.term || '2/2569')
+      };
+    }
+
+    async function fetchAllTablesFromSupabase() {
+      const [resSbj, resStd, resEnr, resAsn, resSub, resMat] = await Promise.all([
+        supabaseClient.from('subjects').select('*'),
+        supabaseClient.from('students').select('*').order('student_code', { ascending: true }),
+        supabaseClient.from('enrollments').select('*'),
+        supabaseClient.from('assignments').select('*').order('due_date', { ascending: true }),
+        supabaseClient.from('submissions').select('*'),
+        supabaseClient.from('materials').select('*')
+      ]);
+
+      if (resSbj.error) throw resSbj.error;
+      if (resStd.error) throw resStd.error;
+      if (resEnr.error) throw resEnr.error;
+      if (resAsn.error) throw resAsn.error;
+      if (resSub.error) throw resSub.error;
+      if (resMat.error) throw resMat.error;
+
+      return {
+        subjects: (resSbj.data || []).map(mapSubjectFromDb),
+        students: (resStd.data || []).map(mapStudentFromDb),
+        enrollments: (resEnr.data || []).map(mapEnrollmentFromDb),
+        assignments: (resAsn.data || []).map(mapAssignmentFromDb),
+        submissions: (resSub.data || []).map(mapSubmissionFromDb),
+        materials: (resMat.data || []).map(mapMaterialFromDb)
+      };
+    }
+
+    async function runServer(action, args = []) {
+      switch (action) {
+        case 'getStudentInitialData': {
+          return await fetchAllTablesFromSupabase();
+        }
+        case 'getStudentsData': {
+          const { data, error } = await supabaseClient.from('students').select('*').order('student_code', { ascending: true });
+          if (error) throw error;
+          return (data || []).map(mapStudentFromDb);
+        }
+        case 'getEnrollmentsData': {
+          const { data, error } = await supabaseClient.from('enrollments').select('*');
+          if (error) throw error;
+          return (data || []).map(mapEnrollmentFromDb);
+        }
+        case 'saveSubject': {
+          const [p] = args;
+          const rowId = p.id || ('SBJ_' + Date.now());
+          const { error } = await supabaseClient.from('subjects').upsert([{
+            id: rowId,
+            name: p.name,
+            term: p.term,
+            max_capacity: Number(p.maxCapacity || 0),
+            status: p.status || 'active'
+          }], { onConflict: 'id' });
+          if (error) throw error;
+
+          if (p.oldName && p.oldName !== p.name) {
+            await supabaseClient.from('enrollments').update({ subject_name: p.name }).eq('subject_name', p.oldName).eq('term', p.oldTerm || p.term);
+            await supabaseClient.from('assignments').update({ subject: p.name }).eq('subject', p.oldName).eq('term', p.oldTerm || p.term);
+            await supabaseClient.from('attendance').update({ subject: p.name }).eq('subject', p.oldName).eq('term', p.oldTerm || p.term);
+          }
+          const { data } = await supabaseClient.from('subjects').select('*');
+          return (data || []).map(mapSubjectFromDb);
+        }
+        case 'deleteSubject': {
+          const [id] = args;
+          const { error } = await supabaseClient.from('subjects').delete().eq('id', id);
+          if (error) throw error;
+          const { data } = await supabaseClient.from('subjects').select('*');
+          return (data || []).map(mapSubjectFromDb);
+        }
+        case 'saveStudent': {
+          const [p] = args;
+          const rowId = p.id || ('STD_' + Date.now());
+          const { error } = await supabaseClient.from('students').upsert([{
+            id: rowId,
+            student_code: normalizeCode(p.studentCode),
+            name: p.name,
+            gender: p.gender,
+            class_group: p.classGroup,
+            student_pass: normalizeCode(p.studentCode),
+            student_group: p.studentGroup || '',
+            term: p.term
+          }], { onConflict: 'id' });
+          if (error) throw error;
+          const { data } = await supabaseClient.from('students').select('*').order('student_code', { ascending: true });
+          return (data || []).map(mapStudentFromDb);
+        }
+        case 'addBatchStudents': {
+          const [list, cls, term] = args;
+          const now = Date.now();
+          const rows = list.map((item, idx) => ({
+            id: 'STD_' + (now + idx),
+            student_code: normalizeCode(item.studentCode),
+            name: item.name,
+            gender: item.gender,
+            class_group: cls,
+            student_pass: normalizeCode(item.studentCode),
+            student_group: '',
+            term
+          }));
+          const { error } = await supabaseClient.from('students').upsert(rows, { onConflict: 'id' });
+          if (error) throw error;
+          return { success: true, message: `นำเข้าข้อมูลนักเรียนสำเร็จ ${rows.length} คน` };
+        }
+        case 'deleteStudent': {
+          const [id] = args;
+          const { error } = await supabaseClient.from('students').delete().eq('id', id);
+          if (error) throw error;
+          const { data } = await supabaseClient.from('students').select('*').order('student_code', { ascending: true });
+          return (data || []).map(mapStudentFromDb);
+        }
+        case 'addBatchEnrollments': {
+          const [names, cls, sbj, grp, term] = args;
+          const nowIso = new Date().toISOString();
+          const nowTs = Date.now();
+          const rows = [];
+          names.forEach((stdName, idx) => {
+            const exists = globalEnrollments.some(e =>
+              String(e.studentName || '').trim() === stdName &&
+              String(e.classGroup || '').trim() === cls &&
+              String(e.subjectName || '').trim() === sbj &&
+              normalizeTerm(e.term) === normalizeTerm(term)
+            );
+            if (!exists) {
+              rows.push({
+                id: 'ENR_' + (nowTs + idx),
+                student_name: stdName,
+                class_group: cls,
+                subject_name: sbj,
+                enrolled_at: nowIso,
+                student_group: grp || '',
+                term
+              });
+            }
+          });
+          if (rows.length > 0) {
+            const { error } = await supabaseClient.from('enrollments').insert(rows);
+            if (error) throw error;
+          }
+          return { success: true, message: `ลงทะเบียนเรียนเพิ่ม ${rows.length} คนเรียบร้อยแล้ว` };
+        }
+        case 'updateEnrollment': {
+          const [id, , , subjectName, studentGroup, term] = args;
+          const { error } = await supabaseClient
+            .from('enrollments')
+            .update({ subject_name: subjectName, student_group: studentGroup || '', term })
+            .eq('id', id);
+          if (error) throw error;
+          return { success: true, message: 'อัปเดตการลงทะเบียนสำเร็จ' };
+        }
+        case 'deleteEnrollment': {
+          const [id] = args;
+          const { error } = await supabaseClient.from('enrollments').delete().eq('id', id);
+          if (error) throw error;
+          const { data } = await supabaseClient.from('enrollments').select('*');
+          return (data || []).map(mapEnrollmentFromDb);
+        }
+        case 'saveMaterialData': {
+          const [p] = args;
+          const rowId = p.id || ('MAT_' + Date.now());
+          const { error } = await supabaseClient.from('materials').upsert([{
+            id: rowId,
+            subject_name: p.subjectName,
+            class_group: p.classGroup || 'ทุกชั้น',
+            title: p.title,
+            link: p.link || '',
+            description: p.description || '',
+            term: p.term
+          }], { onConflict: 'id' });
+          if (error) throw error;
+          const { data } = await supabaseClient.from('materials').select('*');
+          return { materials: (data || []).map(mapMaterialFromDb) };
+        }
+        case 'deleteMaterialData': {
+          const [id] = args;
+          const { error } = await supabaseClient.from('materials').delete().eq('id', id);
+          if (error) throw error;
+          const { data } = await supabaseClient.from('materials').select('*');
+          return { materials: (data || []).map(mapMaterialFromDb) };
+        }
+        case 'saveAssignment': {
+          const [p] = args;
+          const rowId = p.id || ('ID_' + Date.now() + '_' + Math.floor(Math.random() * 900 + 100));
+          const { error } = await supabaseClient.from('assignments').upsert([{
+            id: rowId,
+            title: p.title,
+            subject: p.subject,
+            score: Number(p.score || 0),
+            due_date: p.date || null,
+            description: p.desc || '',
+            link: p.link || '',
+            work_type: p.workType || 'single',
+            class_group: p.classGroup || 'ทุกชั้น',
+            term: p.term,
+            allow_after_due: Boolean(p.allowAfterDue)
+          }], { onConflict: 'id' });
+          if (error) throw error;
+          const { data } = await supabaseClient.from('assignments').select('*').order('due_date', { ascending: true });
+          return (data || []).map(mapAssignmentFromDb);
+        }
+        case 'deleteAssignment': {
+          const [id] = args;
+          const { error } = await supabaseClient.from('assignments').delete().eq('id', id);
+          if (error) throw error;
+          const { data } = await supabaseClient.from('assignments').select('*').order('due_date', { ascending: true });
+          return (data || []).map(mapAssignmentFromDb);
+        }
+        case 'saveGradeData': {
+          const [studentCode, assignmentId, scoreVal, comment, status] = args;
+          const sCode = normalizeCode(studentCode);
+          const asnId = String(assignmentId || '').trim();
+          const { data: existingList } = await supabaseClient
+            .from('submissions')
+            .select('*')
+            .eq('student_code', sCode)
+            .eq('assignment_id', asnId);
+
+          const scoreParsed = (scoreVal === '' || scoreVal === null || scoreVal === undefined) ? null : Number(scoreVal);
+          if (existingList && existingList.length > 0) {
+            const targetId = existingList[0].submission_id;
+            const { error } = await supabaseClient
+              .from('submissions')
+              .update({ score: scoreParsed, comment: comment || '', status })
+              .eq('submission_id', targetId);
+            if (error) throw error;
+          } else {
+            const { error } = await supabaseClient.from('submissions').insert([{
+              submission_id: 'SUB_' + Date.now() + '_' + Math.floor(Math.random() * 900 + 100),
+              student_code: sCode,
+              assignment_id: asnId,
+              score: scoreParsed,
+              link: '',
+              comment: comment || '',
+              status,
+              submitted_at: new Date().toISOString()
+            }]);
+            if (error) throw error;
+          }
+          return { success: true };
+        }
+        case 'checkStudentLogin': {
+          const [rawCode, selectedClass] = args;
+          const code = normalizeCode(rawCode);
+          const cls = String(selectedClass || '').trim();
+          const allData = await fetchAllTablesFromSupabase();
+          const found = allData.students.find(s =>
+            normalizeCode(s.studentCode) === code &&
+            (!cls || String(s.classGroup || '').trim() === cls)
+          );
+          if (!found) {
+            return { success: false, message: `ไม่พบรหัสนักเรียน ${code} ในห้อง ${cls}` };
+          }
+          return { success: true, student: found, ...allData };
+        }
+        case 'submitStudentWork': {
+          const [studentCode, assignmentId, linkUrl] = args;
+          const sCode = normalizeCode(studentCode);
+          const asnId = String(assignmentId || '').trim();
+          const { data: existingList } = await supabaseClient
+            .from('submissions')
+            .select('*')
+            .eq('student_code', sCode)
+            .eq('assignment_id', asnId);
+
+          if (existingList && existingList.length > 0) {
+            const targetId = existingList[0].submission_id;
+            const { error } = await supabaseClient
+              .from('submissions')
+              .update({
+                link: linkUrl,
+                status: 'ส่งแล้ว',
+                submitted_at: new Date().toISOString()
+              })
+              .eq('submission_id', targetId);
+            if (error) throw error;
+          } else {
+            const { error } = await supabaseClient.from('submissions').insert([{
+              submission_id: 'SUB_' + Date.now() + '_' + Math.floor(Math.random() * 900 + 100),
+              student_code: sCode,
+              assignment_id: asnId,
+              score: null,
+              link: linkUrl,
+              comment: '',
+              status: 'ส่งแล้ว',
+              submitted_at: new Date().toISOString()
+            }]);
+            if (error) throw error;
+          }
+          return { success: true, message: 'ส่งงานเรียบร้อยแล้วครับ' };
+        }
+        case 'getAttendanceData': {
+          const [cls, sbj, dateStr, term] = args;
+          let q = supabaseClient.from('attendance').select('*');
+          if (cls) q = q.eq('class_group', cls);
+          if (sbj) q = q.eq('subject', sbj);
+          if (dateStr) q = q.eq('check_date', dateStr);
+          if (term) q = q.eq('term', normalizeTerm(term));
+          const { data, error } = await q;
+          if (error) throw error;
+          return { data: (data || []).map(mapAttendanceFromDb) };
+        }
+        case 'saveBatchAttendance': {
+          const [payloadList] = args;
+          if (!payloadList || payloadList.length === 0) return { success: true };
+          const first = payloadList[0];
+          const codes = payloadList.map(p => normalizeCode(p.studentCode));
+
+          await supabaseClient
+            .from('attendance')
+            .delete()
+            .eq('class_group', first.classGroup)
+            .eq('subject', first.subject)
+            .eq('check_date', first.date)
+            .eq('term', normalizeTerm(first.term))
+            .in('student_code', codes);
+
+          const batchId = 'ATT_' + Date.now();
+          const nowIso = new Date().toISOString();
+          const rows = payloadList.map((p, idx) => ({
+            attendance_id: `${batchId}_${idx}`,
+            check_date: p.date,
+            student_code: normalizeCode(p.studentCode),
+            class_group: p.classGroup,
+            subject: p.subject,
+            status: p.status,
+            recorded_at: nowIso,
+            term: normalizeTerm(p.term)
+          }));
+          const { error } = await supabaseClient.from('attendance').insert(rows);
+          if (error) throw error;
+          return { success: true, message: `บันทึกการเช็กชื่อเรียบร้อยแล้ว (${rows.length} คน)` };
+        }
+        case 'deleteAttendanceData': {
+          const [cls, sbj, dateStr, term] = args;
+          const { error } = await supabaseClient
+            .from('attendance')
+            .delete()
+            .eq('class_group', cls)
+            .eq('subject', sbj)
+            .eq('check_date', dateStr)
+            .eq('term', normalizeTerm(term));
+          if (error) throw error;
+          return { success: true, message: 'ลบข้อมูลการเช็กชื่อเรียบร้อยแล้ว' };
+        }
+        case 'deleteSingleAttendanceById': {
+          const [attId, cls, sbj, dateStr, studentCode, , term] = args;
+          let q = supabaseClient.from('attendance').delete();
+          if (attId) {
+            q = q.eq('attendance_id', attId);
+          } else {
+            q = q.eq('class_group', cls).eq('subject', sbj).eq('check_date', dateStr).eq('student_code', normalizeCode(studentCode)).eq('term', normalizeTerm(term));
+          }
+          const { error } = await q;
+          if (error) throw error;
+          return { success: true };
+        }
+        default:
+          throw new Error('ไม่รู้จักคำสั่ง: ' + action);
+      }
+    }
+
+    // =========================================================================
+    // PART A: CACHE, TERM, VERTICAL VIEWER & TABS 1–5
+    // =========================================================================
     function formatTermSlash(rawVal) {
       let s = String(rawVal || '').replace(/^'+/, '').trim();
       if (!s) return '';
@@ -1359,26 +1833,6 @@
       }
     }
 
-    function runServer(action, args = []) {
-      return new Promise((resolve, reject) => {
-        if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('REPLACE_WITH_YOUR_DEPLOYMENT_ID')) {
-          reject(new Error('กรุณาตั้งค่า GAS_WEB_APP_URL ในไฟล์ index.html ให้เป็นที่อยู่ Web App ของคุณก่อนครับ'));
-          return;
-        }
-        fetch(GAS_WEB_APP_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, args })
-        })
-        .then(res => {
-          if (!res.ok) throw new Error('HTTP Error ' + res.status);
-          return res.json();
-        })
-        .then(data => (data && data.error) ? reject(new Error(data.error)) : resolve(data))
-        .catch(err => reject(err));
-      });
-    }
-
     function escapeHtml(str) {
       return String(str === null || str === undefined ? '' : str)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -1461,7 +1915,7 @@
       const driveFolderMatch = urlStr.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?)?folders\/([a-zA-Z0-9_-]+)/);
       if (driveFolderMatch) {
         return {
-          embedUrl: `https://drive.google.com/embeddedfolderview?id=${driveFolderMatch[1]}#grid`,
+          embedUrl: `https://drive.google.com/embeddedfolderview?id=${driveFolderMatch[1]}#list`,
           kind: 'drive-folder',
           originalUrl: urlStr,
           needsAsyncResolve: false
@@ -1510,10 +1964,10 @@
 
       if (/^https?:\/\/(?:www\.)?canva\.link\//i.test(urlStr)) {
         return {
-          embedUrl: '',
+          embedUrl: urlStr,
           kind: 'canva',
           originalUrl: urlStr,
-          needsAsyncResolve: true
+          needsAsyncResolve: false
         };
       }
 
@@ -1530,7 +1984,7 @@
       if (!info.originalUrl) return '';
 
       const kindMap = {
-        'drive-folder': 'Google Drive Folder (เรียงแนวตั้ง)',
+        'drive-folder': 'Google Drive Folder',
         'drive': 'Google Drive Preview',
         'canva': 'Canva Embed',
         'link': 'เว็บฝังในหน้า'
@@ -1538,10 +1992,8 @@
       const kindLabel = kindMap[info.kind] || 'เว็บฝังในหน้า';
       const itemBadge = totalItems > 1 ? `<span class="badge bg-dark me-1">ลิงก์ที่ ${itemIndex + 1}/${totalItems}</span>` : '';
       const safeFrameId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
-      const asyncAttr = info.needsAsyncResolve ? `data-resolve-short-url="${escapeHtml(info.originalUrl)}"` : '';
-      const folderAttr = info.kind === 'drive-folder' ? `data-drive-folder-url="${escapeHtml(info.originalUrl)}"` : '';
       const iframeSrcAttr = info.embedUrl ? `src="${escapeHtml(info.embedUrl)}"` : '';
-      const openHref = info.kind === 'canva' && !info.needsAsyncResolve
+      const openHref = info.kind === 'canva'
         ? formatCanvaCleanViewUrl(info.originalUrl)
         : info.originalUrl;
 
@@ -1580,14 +2032,10 @@
             ลิงก์ที่ส่ง: <span class="text-dark">${escapeHtml(info.originalUrl)}</span>
           </div>
           <div id="${escapeHtml(safeFrameId)}_wrap" style="width: 100%; min-height: ${targetHeight}px; border-radius: 8px; overflow: hidden; border: 1px solid #dee2e6; position: relative;">
-            <div id="${escapeHtml(safeFrameId)}_stack" class="w-100"></div>
-            ${info.needsAsyncResolve ? `<div id="${escapeHtml(safeFrameId)}_loading" class="d-flex align-items-center justify-content-center py-5 text-muted bg-light"><span class="spinner-border spinner-border-sm me-2"></span> กำลังแปลงลิงก์ Canva เพื่อแสดงในหน้า...</div>` : ''}
             <iframe
               id="${escapeHtml(safeFrameId)}"
               ${iframeSrcAttr}
-              ${asyncAttr}
-              ${folderAttr}
-              style="width: 100%; height: ${targetHeight}px; border: 0; ${info.needsAsyncResolve ? 'display:none;' : ''}"
+              style="width: 100%; height: ${targetHeight}px; border: 0;"
               allow="fullscreen"
               allowfullscreen
               loading="lazy">
@@ -1608,66 +2056,7 @@
       ).join('');
     }
 
-    async function hydrateAsyncCanvaLinks(rootEl = document) {
-      const frames = rootEl.querySelectorAll('iframe[data-resolve-short-url]');
-      for (const frame of frames) {
-        const shortUrl = frame.getAttribute('data-resolve-short-url');
-        frame.removeAttribute('data-resolve-short-url');
-        const loadingEl = document.getElementById(`${frame.id}_loading`);
-        const openBtnEl = document.getElementById(`${frame.id}_open_btn`);
-        try {
-          const res = await runServer('resolveFinalUrl', [shortUrl]);
-          const finalUrl = (res && res.finalUrl) ? res.finalUrl : shortUrl;
-          const canvaEmbed = formatCanvaEmbedUrl(finalUrl);
-          frame.src = canvaEmbed || finalUrl;
-          if (openBtnEl && canvaEmbed) {
-            openBtnEl.href = formatCanvaCleanViewUrl(finalUrl);
-          }
-        } catch (err) {
-          frame.src = shortUrl;
-        } finally {
-          if (loadingEl) loadingEl.remove();
-          frame.style.display = 'block';
-        }
-      }
-
-      const folderFrames = rootEl.querySelectorAll('iframe[data-drive-folder-url]');
-      for (const fFrame of folderFrames) {
-        const folderUrl = fFrame.getAttribute('data-drive-folder-url');
-        fFrame.removeAttribute('data-drive-folder-url');
-        const stackEl = document.getElementById(`${fFrame.id}_stack`);
-        if (!stackEl || !folderUrl) continue;
-        try {
-          const res = await runServer('getDriveFolderFiles', [folderUrl]);
-          const files = (res && Array.isArray(res.files)) ? res.files : [];
-          if (files.length > 0) {
-            stackEl.innerHTML = files.map((file, idx) => {
-              const fid = escapeHtml(file.id || '');
-              const fname = escapeHtml(file.name || `ไฟล์ที่ ${idx + 1}`);
-              const mime = String(file.mimeType || '').toLowerCase();
-              if (mime.startsWith('image/')) {
-                const imgSrc = `https://drive.google.com/thumbnail?id=${fid}&sz=w1600`;
-                return `
-                  <div class="p-2 p-md-3 bg-light border-bottom text-center">
-                    <div class="small fw-bold text-secondary mb-2">${idx + 1}. ${fname}</div>
-                    <img src="${imgSrc}" alt="${fname}" class="img-fluid rounded border shadow-sm" style="width: 100%; max-width: 960px; height: auto; display: block; margin: 0 auto;">
-                  </div>
-                `;
-              }
-              return `
-                <div class="p-2 p-md-3 bg-light border-bottom">
-                  <div class="small fw-bold text-secondary mb-2">${idx + 1}. ${fname}</div>
-                  <iframe src="https://drive.google.com/file/d/${fid}/preview" style="width: 100%; height: 780px; border: 0; border-radius: 6px;" allowfullscreen></iframe>
-                </div>
-              `;
-            }).join('');
-            fFrame.style.display = 'none';
-            const wrapEl = document.getElementById(`${fFrame.id}_wrap`);
-            if (wrapEl) wrapEl.style.minHeight = 'auto';
-          }
-        } catch (err) {}
-      }
-    }
+    async function hydrateAsyncCanvaLinks() {}
 
     function toggleInlineFrameCollapse(frameId, btnEl) {
       const wrap = document.getElementById(`${frameId}_wrap`);
@@ -1681,13 +2070,23 @@
       }
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       const attDateEl = document.getElementById('att-date');
       if (attDateEl && !attDateEl.value) {
         const now = new Date();
         attDateEl.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       }
       updateTermBadges();
+
+      // ตรวจสอบ Session ครูจาก Supabase Auth
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (sessionData?.session?.user) {
+        isTeacherLoggedIn = true;
+        currentTeacherEmail = sessionData.session.user.email || '';
+        const lblEmail = document.getElementById('lbl-teacher-email');
+        if (lblEmail) lblEmail.textContent = currentTeacherEmail;
+      }
+
       loadInitialSystemData();
     });
 
@@ -1725,6 +2124,7 @@
           if (prev && getDistinctClasses().includes(prev)) classSelect.value = prev;
         }
       } catch (err) {
+        console.error(err);
         if (!hasCached && classSelect) classSelect.innerHTML = '<option value="">-- โหลดข้อมูลไม่สำเร็จ --</option>';
       }
     }
@@ -1774,10 +2174,13 @@
     }
 
     async function loginTeacher() {
+      const emailInput = document.getElementById('teacher-email');
       const passInput = document.getElementById('teacher-pass');
       const btn = document.getElementById('btn-login-teacher');
-      const pass = passInput ? passInput.value.trim() : '';
-      if (!pass) { alert('กรุณากรอกรหัสผ่าน'); return; }
+      const email = emailInput ? emailInput.value.trim() : '';
+      const pass = passInput ? passInput.value : '';
+
+      if (!email || !pass) { alert('กรุณากรอกอีเมลและรหัสผ่านครูผู้สอน'); return; }
 
       if (btn) {
         btn.disabled = true;
@@ -1785,26 +2188,38 @@
       }
 
       try {
-        const res = await runServer('verifyTeacherPassword', [pass]);
-        if (res && res.success) {
-          isTeacherLoggedIn = true;
-          if (passInput) passInput.value = '';
-          const loginBox = document.getElementById('teacher-login');
-          const dashBox = document.getElementById('teacher-dashboard');
-          if (loginBox) loginBox.style.display = 'none';
-          if (dashBox) dashBox.style.display = 'block';
-          await refreshAllTeacherData();
-        } else {
-          alert((res && res.message) || 'รหัสผ่านไม่ถูกต้อง');
-        }
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
+        if (error) throw error;
+
+        isTeacherLoggedIn = true;
+        currentTeacherEmail = data.user?.email || email;
+        const lblEmail = document.getElementById('lbl-teacher-email');
+        if (lblEmail) lblEmail.textContent = currentTeacherEmail;
+        if (passInput) passInput.value = '';
+
+        const loginBox = document.getElementById('teacher-login');
+        const dashBox = document.getElementById('teacher-dashboard');
+        if (loginBox) loginBox.style.display = 'none';
+        if (dashBox) dashBox.style.display = 'block';
+        await refreshAllTeacherData();
       } catch (err) {
-        alert('เกิดข้อผิดพลาดในการเข้าสู่ระบบ: ' + err.message);
+        alert('เข้าสู่ระบบครูไม่สำเร็จ: ' + err.message);
       } finally {
         if (btn) {
           btn.disabled = false;
           btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบ';
         }
       }
+    }
+
+    async function logoutTeacher() {
+      await supabaseClient.auth.signOut();
+      isTeacherLoggedIn = false;
+      currentTeacherEmail = '';
+      const loginBox = document.getElementById('teacher-login');
+      const dashBox = document.getElementById('teacher-dashboard');
+      if (loginBox) loginBox.style.display = 'block';
+      if (dashBox) dashBox.style.display = 'none';
     }
 
     async function refreshAllTeacherData() {
@@ -2031,7 +2446,7 @@
         globalSubjects = prevSubjects;
         saveDataCache();
         renderSubjects();
-        alert('บันทึกรายวิชาไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกรายวิชาไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2054,7 +2469,7 @@
         globalSubjects = prevSubjects;
         saveDataCache();
         renderSubjects();
-        alert('ลบรายวิชาไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('ลบรายวิชาไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2207,7 +2622,7 @@
         globalStudents = prevStudents;
         saveDataCache();
         renderStudents();
-        alert('บันทึกข้อมูลนักเรียนไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกข้อมูลนักเรียนไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2229,7 +2644,7 @@
         globalStudents = prevStudents;
         saveDataCache();
         renderStudents();
-        alert('ลบข้อมูลนักเรียนไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('ลบข้อมูลนักเรียนไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2369,7 +2784,7 @@
         globalEnrollments = prevEnr;
         saveDataCache();
         renderEnrollmentsTable();
-        alert('บันทึกการลงทะเบียนไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกการลงทะเบียนไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2411,7 +2826,7 @@
         globalEnrollments = prevEnr;
         saveDataCache();
         renderEnrollmentsTable();
-        alert('แก้ไขข้อมูลไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('แก้ไขข้อมูลไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2433,7 +2848,7 @@
         globalEnrollments = prevEnr;
         saveDataCache();
         renderEnrollmentsTable();
-        alert('ลบข้อมูลไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('ลบข้อมูลไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2554,7 +2969,7 @@
         globalMaterials = prevMat;
         saveDataCache();
         drawTeacherMaterialsGrouped();
-        alert('บันทึกใบความรู้ไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกใบความรู้ไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2576,7 +2991,7 @@
         globalMaterials = prevMat;
         saveDataCache();
         drawTeacherMaterialsGrouped();
-        alert('ลบใบความรู้ไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('ลบใบความรู้ไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2675,7 +3090,7 @@
 
       const prevAsn = [...globalAssignments];
       const idx = globalAssignments.findIndex(a => String(a.id) === String(id));
-      const asnObj = { id: id || ('ASN_' + Date.now()), title, subject, classGroup, workType, score, date, allowAfterDue, link, desc, term };
+      const asnObj = { id: id || ('ID_' + Date.now()), title, subject, classGroup, workType, score, date, allowAfterDue, link, desc, term };
       if (idx !== -1) globalAssignments[idx] = asnObj;
       else globalAssignments.push(asnObj);
 
@@ -2696,7 +3111,7 @@
         globalAssignments = prevAsn;
         saveDataCache();
         renderAssignments();
-        alert('บันทึกภาระงานไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกภาระงานไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -2718,11 +3133,10 @@
         globalAssignments = prevAsn;
         saveDataCache();
         renderAssignments();
-        alert('ลบภาระงานไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('ลบภาระงานไม่สำเร็จ: ' + err.message);
       }
     }
-  </script>
-  <script>
+
     // =========================================================================
     // PART B (HALF 1): GRADING, ATTENDANCE & REPORTS
     // =========================================================================
@@ -2931,7 +3345,6 @@
       const contentEl = document.getElementById('gradeSubmissionContent');
       if (sub && sub.link) {
         contentEl.innerHTML = buildInlineSubmissionViewerHtml(sub.link, `modal_grade_${sCode}_${asnId}`, 720);
-        hydrateAsyncCanvaLinks(contentEl);
       } else {
         contentEl.innerHTML = '<span class="text-danger fw-bold">ยังไม่มีการส่งลิงก์ผลงาน</span>';
       }
@@ -2983,7 +3396,7 @@
         globalSubmissions = prevSubs;
         saveDataCache();
         renderGradingTable();
-        alert('บันทึกคะแนนไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกคะแนนไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -3022,7 +3435,7 @@
         globalSubmissions = prevSubs;
         saveDataCache();
         renderGradingTable();
-        alert('บันทึกสถานะส่งงานผิดไม่สำเร็จ (คืนค่าเดิมแล้ว): ' + err.message);
+        alert('บันทึกสถานะส่งงานผิดไม่สำเร็จ: ' + err.message);
       }
     }
 
@@ -3462,8 +3875,7 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }
-  </script>
-  <script>
+
     // =========================================================================
     // PART B (HALF 2): STUDENT PORTAL, DUE-DATE LOCK, GROUP WORK & MATERIALS
     // =========================================================================
@@ -3884,8 +4296,6 @@
           </div>
         `;
       }).join('');
-
-      hydrateAsyncCanvaLinks(container);
     }
 
     async function submitStudentAssignment(assignmentId) {
@@ -3998,8 +4408,6 @@
           </div>
         `;
       }).join('');
-
-      hydrateAsyncCanvaLinks(container);
     }
 
     function toggleStudentAttendanceCard() {
